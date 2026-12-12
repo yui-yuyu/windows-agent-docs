@@ -29,6 +29,32 @@
 
 画面では、枠組み一覧と切り替え／アーカイブ、ゴール追加ができる。ゴールツリーは登録簿をルートにし、アクティブな枠組みだけ詳細展開、他は要約表示する。報告リストはアクティブな枠組みの分のみ表示する。開始ボタンは既存枠組みを上書きしない。
 
+```mermaid
+flowchart TB
+    front["窓口<br/>枠組み横断で1つ"]
+    engine["エンジン<br/>サイクルを回すのはアクティブ1つだけ"]
+
+    subgraph registry["枠組みの登録簿"]
+        direction TB
+        subgraph active["アクティブな枠組み"]
+            goal["長期ゴール本体（版管理）"]
+            purpose["目的<br/>何のため／誰が読む／成功の定義／非ゴール"]
+            roadmap["ロードマップと進捗"]
+            work["短期ゴール・バックログ・報告・教訓"]
+            records["上司指示・介入履歴・圧縮記録<br/>枠組み単位のトークン累計"]
+            sessions["プランナー／ワーカーのセッション"]
+        end
+        suspended["寝ている枠組み<br/>進捗ごと保存"]
+        archived["アーカイブ済み枠組み<br/>記録は残る"]
+    end
+
+    front -->|"add_goal / switch_goal / archive_goal など"| registry
+    engine <-->|"実行・記録"| active
+    active -.->|"切り替えで保存"| suspended
+    suspended -.->|"切り替えで起きる"| active
+    active -.->|"達成／中止で整理"| archived
+```
+
 ## 目的の深掘り
 
 ゴール登録時に、窓口が受け答えで目的を聞き取り、枠組みに構造化して保持する（Issue #22）。

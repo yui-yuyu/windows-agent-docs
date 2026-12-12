@@ -26,6 +26,29 @@
 - **中位: 短期ゴールの実行** — 提案 → 実行 → 検証 → 改善リトライ → 進捗評価のループ
 - **下位: スキルとツール** — SKILL.mdによる手順知識と、登録済みexe／ファイルツールの実行
 
+```mermaid
+flowchart TB
+    boss["上司役（人間）"]
+    front["窓口<br/>人格・会話／指示役兼任"]
+    engine["GoalCycleEngine<br/>状態遷移はコードで固定"]
+    planner["プランナー<br/>ロードマップ・提案・評価"]
+    worker["ワーカー<br/>短期ゴールの実行"]
+    verifier["検証者<br/>独立セッションで判定"]
+    store["状態ストア（正本）<br/>枠組みの登録簿＋アクティブ1つ"]
+    knowledge["共有ナレッジ<br/>分類・目次・配布タグ"]
+
+    boss <-->|"会話・報告・応答"| front
+    front -->|"枠組みツール経由の作用"| engine
+    engine --> planner
+    engine --> worker
+    engine --> verifier
+    engine <-->|"サイクルを回す／記録する"| store
+    knowledge -.->|"タグで配布"| front
+    knowledge -.->|"タグで配布"| planner
+    knowledge -.->|"タグで配布"| worker
+    knowledge -.->|"環境系のみ"| verifier
+```
+
 1サイクルにつき短期ゴールは1件。サイクルの流れは次のとおり。
 
 1. **現状把握**: 状態ストア（長期ゴール、ロードマップ、報告、教訓、バックログ）を読む
@@ -36,6 +59,34 @@
 6. **改善リトライ**: 検証不合格時は、不足分だけを次の実行へ渡して同じ短期ゴールを改善・再実行する（既定で最大2回リトライ＝最大3回実行）。上限まで不合格なら、試行の経過・残る論点・推奨案を添えた提案形式で上司役へ確認を上げる
 7. **進捗評価**: ロードマップステップの状態と根拠を更新する。全ステップ完了し、長期ゴールの完了条件を満たすと判定した場合のみ「達成」へ遷移して自律停止する
 8. **結果報告**: サイクル結果をプランナーの文脈へ報告として投入し、次サイクルの判断材料にする
+
+```mermaid
+flowchart TB
+    start(["サイクル開始"])
+    grasp["1. 現状把握<br/>状態ストアを読む"]
+    roadmap{"2. ロードマップ生成<br/>必要か？"}
+    propose["3. 短期ゴール提案<br/>候補2〜3件、先頭を採用"]
+    execute["4. 実行<br/>検証基準は実行前に固定"]
+    verify{"5. 検証<br/>固定基準と証拠で判定"}
+    retry{"6. 改善リトライ<br/>上限内か？"}
+    escalate["提案形式で上司役へ確認<br/>確認待ちで停止"]
+    evaluate["7. 進捗評価<br/>ステップ状態と根拠を更新"]
+    report["8. 結果報告<br/>プランナーの文脈へ投入"]
+    achieved{"長期ゴールを<br/>達成したか？"}
+    stop(["自律停止"])
+
+    start --> grasp --> roadmap
+    roadmap -->|"必要"| propose
+    roadmap -->|"不要"| propose
+    propose --> execute --> verify
+    verify -->|"合格"| evaluate
+    verify -->|"不合格"| retry
+    retry -->|"上限内：不足分だけ渡す"| execute
+    retry -->|"上限到達"| escalate
+    evaluate --> report --> achieved
+    achieved -->|"はい"| stop
+    achieved -->|"いいえ"| start
+```
 
 ### 停止条件
 

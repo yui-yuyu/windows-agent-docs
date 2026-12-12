@@ -1,0 +1,76 @@
+site_name: Windows自律エージェント 設計文書
+site_description: Windows向け従業員型 自律エージェントの設計文書（設計の正本）
+site_url: https://yui-yuyu.github.io/windows-agent-docs/
+repo_url: https://github.com/yui-yuyu/windows-agent-docs
+repo_name: yui-yuyu/windows-agent-docs
+edit_uri: edit/main/docs/
+
+site_dir: site
+
+theme:
+  name: material
+  language: ja
+  palette:
+    - media: "(prefers-color-scheme: light)"
+      scheme: default
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-night
+        name: ダークモードに切り替え
+    - media: "(prefers-color-scheme: dark)"
+      scheme: slate
+      primary: indigo
+      accent: indigo
+      toggle:
+        icon: material/weather-sunny
+        name: ライトモードに切り替え
+  features:
+    - navigation.sections
+    - navigation.top
+    - navigation.tracking
+    - toc.follow
+    - search.suggest
+    - search.highlight
+    - search.share
+    - content.code.copy
+    - content.action.edit
+    - content.action.view
+
+plugins:
+  - search:
+      lang: ja
+
+markdown_extensions:
+  - admonition
+  - attr_list
+  - def_list
+  - footnotes
+  - md_in_html
+  - tables
+  - toc:
+      permalink: true
+  - pymdownx.details
+  - pymdownx.highlight:
+      anchor_linenums: true
+      line_spans: __span
+      pygments_lang_class: true
+  - pymdownx.inlinehilite
+  - pymdownx.snippets
+  - pymdownx.superfences:
+      custom_fences:
+        - name: mermaid
+          class: mermaid
+          format: !!python/name:pymdownx.superfences.fence_code_format
+  - pymdownx.tabbed:
+      alternate_style: true
+
+nav:
+  - トップ: index.md
+  - 1. 全体像と目的: 01-overview.md
+  - 2. 役割構成: 02-roles.md
+  - 3. 枠組み: 03-framework.md
+  - 4. 共有ナレッジ: 04-shared-knowledge.md
+  - 5. ツールとスキル: 05-tools-and-skills.md
+  - 6. 状態とセッション: 06-state-and-sessions.md
+  - 7. 未決定事項: 07-open-questions.md

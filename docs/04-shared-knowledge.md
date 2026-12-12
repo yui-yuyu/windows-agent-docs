@@ -25,6 +25,37 @@
 - 1分類が6000文字を超えると配布時に切り詰めて注記する。肥大した分類は整理役で分割する。本文が空の分類は配布しない
 - **検証者への線引き**: 検証者へ渡るのは環境系のみ（タグで絞る）。作業者の自己評価・推論過程はナレッジ経由でも渡らない。「環境」分類の書き方としても、自己評価を書かないよう指示している
 
+```mermaid
+flowchart LR
+    subgraph categories["分類ごとの Markdown"]
+        env["環境<br/>全役割"]
+        people["人間関係・上司<br/>プランナー・窓口"]
+        lessons["共通教訓<br/>プランナー・ワーカー・窓口"]
+        knowhow["手続きの知恵<br/>プランナー・ワーカー"]
+    end
+
+    index["目次 index.md<br/>タイトル・要約・配布タグ・更新日"]
+    distributor["指示役＝窓口兼任<br/>目次を把握"]
+    tags["配布タグで機械的に配布<br/>変更時のみ全文"]
+    front["窓口"]
+    planner["プランナー"]
+    worker["ワーカー"]
+    verifier["検証者"]
+    history["更新履歴 history.md<br/>人間用"]
+    human["人間"]
+
+    categories --> index --> distributor
+    categories --> tags
+    tags -->|"目次＋本文"| front
+    tags --> planner
+    tags --> worker
+    env -->|"環境系のみ"| verifier
+    categories -.->|"誰が・いつ・何を変えたか"| history
+    history -->|"見る・戻す"| human
+    human -->|"直接編集<br/>次回配布に反映"| categories
+    history -.->|"AIの文脈には読み込まない"| tags
+```
+
 ## 書き込み
 
 - **人間が直接編集できる**。分類ファイルは配布のたびに読み直すため、人間の編集は次回配布に反映される。共有ナレッジは「このAIが職場について覚えていること」そのものなので、上司が見て、間違っていたら消したり直したりできることが信頼感につながる。特に人間関係の知識は、間違ったまま蓄積すると厄介である

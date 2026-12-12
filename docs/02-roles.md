@@ -15,6 +15,34 @@
 
 状態の正本は状態ストアに置く。各役割の文脈は作業用の記憶であり、決定事項・進捗・報告は必ず状態ストアへ記録する。文脈の圧縮・破棄で事実が消えないようにする。
 
+```mermaid
+flowchart TB
+    boss["上司役"]
+    front["窓口<br/>会話・指示役兼任"]
+    engine["エンジン／状態ストア<br/>作用と記録の経路"]
+    planner["プランナー"]
+    worker["ワーカー"]
+    verifier["検証者<br/>独立セッション"]
+    curator["整理役<br/>手動トリガー"]
+    knowledge["共有ナレッジ"]
+
+    boss <-->|"会話"| front
+    front -->|"枠組みツール<br/>指示・中止・応答・切り替え"| engine
+    engine -->|"上司指示・教訓・介入履歴"| planner
+    planner -->|"短期ゴール・検証基準"| worker
+    worker -->|"成果物・証拠"| verifier
+    verifier -->|"不足分だけ"| worker
+    verifier -.->|"参考意見<br/>合否・リトライには使わない"| planner
+    planner -->|"結果報告を受ける"| engine
+    knowledge -.->|"目次＋本文"| front
+    knowledge -.->|"タグで配布"| planner
+    knowledge -.->|"タグで配布"| worker
+    knowledge -.->|"環境系のみ<br/>自己評価・推論過程は渡さない"| verifier
+    curator -->|"統合・失効・分割・矛盾指摘"| knowledge
+```
+
+上司の介入を直接見るのはプランナーと窓口のみで、ワーカーへはプランナーがゴールや基準に翻訳した結果として届く。検証者へは独立性のため意図的に伝えない。
+
 ## 窓口エージェント
 
 - 会話専任。自分は計画も実行もしない。結論から平易に、長すぎず答える
