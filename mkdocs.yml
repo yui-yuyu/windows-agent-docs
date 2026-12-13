@@ -74,3 +74,9 @@ nav:
   - 5. ツールとスキル: 05-tools-and-skills.md
   - 6. 状態とセッション: 06-state-and-sessions.md
   - 7. 未決定事項: 07-open-questions.md
+  - エージェント別プロンプトとツール:
+      - 窓口（フロント）: agents/front.md
+      - プランナー: agents/planner.md
+      - ワーカー: agents/worker.md
+      - 検証者（方向確認）: agents/verifier.md
+      - 整理役: agents/curator.md
