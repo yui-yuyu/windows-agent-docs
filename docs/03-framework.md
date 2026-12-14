@@ -59,212 +59,80 @@ flowchart TB
 
 枠組みまわりの状態モデル（コードの `src/Agent.Core/Models/` が正本）のクラス関係と、各役割がその情報へどうアクセスするかを示す。状態の正本は `AgentState` 1つで、枠組みはその登録簿に並ぶ。実線は所有（プロパティとして保持）、破線は Id による参照。
 
+図ではクラスと関係だけを示す（持つ情報は次の表、メソッドはその次の表）。
+
 ```mermaid
 classDiagram
-    class AgentState {
-        List~GoalFramework~ Frameworks
-        string ActiveFrameworkId
-        bool IsPaused
-        List~GoalSchedule~ Schedules
-        List~ScheduledRunQueueItem~ ScheduleQueue
-        List~ChatMessageRecord~ ChatHistory
-        List~ConversationChannelConfig~ ConversationChannels
-        long TotalTokens ほか全体累計
-    }
-    class GoalFramework {
-        string Id
-        GoalFrameworkStatus Status
-        int CycleCount
-        string ParentFrameworkId
-        string ParentContextSummary
-        string WorkFolderName
-        string ScheduleId
-        int ScheduleRunCount
-        int PendingAttentionCycleNumber
-        int CyclesWithoutStepProgress
-        List~string~ Lessons
-        long TotalTokens ほか枠組み累計
-    }
-    class LongTermGoal {
-        string Id
-        string Title / Description
-        List~string~ CompletionCriteria
-        int Version
-        LongTermGoalStatus Status
-        List~GoalChangeRecord~ ChangeHistory
-    }
-    class GoalPurpose {
-        string Why / Background
-        string Audience
-        string SuccessDefinition
-        List~string~ NonGoals
-    }
-    class Roadmap {
-        string GoalId / int GoalVersion
-        int Version
-        List~RoadmapRevisionRecord~ Revisions
-    }
-    class RoadmapStep {
-        string Id / int Order
-        string Title
-        List~string~ CompletionCriteria
-        RoadmapStepStatus Status
-        string EvaluationNote
-    }
-    class ShortTermGoal {
-        string Id / string Title
-        string Rationale / ExpectedArtifact
-        string SkillName
-        string RoadmapStepId
-        ShortTermGoalStatus Status
-        string ResultSummary
-        List~string~ Evidence
-    }
-    class BacklogItem {
-        string Title / Reason
-        int Priority
-        BacklogItemStatus Status
-    }
-    class CycleReport {
-        int CycleNumber
-        string ShortTermGoalId / Title
-        string CompletedSummary
-        string FrontDeskHandover
-        bool LongTermGoalAchieved
-        bool StagnationDetected
-        string EscalationReason
-        long TotalTokens ほか
-    }
-    class FrameworkNote {
-        DateTimeOffset RecordedAt
-        string Author
-        string Text
-    }
-    class ConversationOrigin {
-        string ChannelId
-        string ParticipantId
-    }
-    class GoalSchedule {
-        string Id / string FrameworkId
-        ScheduleRecurrence Recurrence
-        List~DayOfWeek~ DaysOfWeek / string TimeOfDay
-        bool Enabled
-        DateTimeOffset LastFiredScheduledFor
-    }
-    class ScheduledRunQueueItem {
-        string ScheduleId / string FrameworkId
-        DateTimeOffset ScheduledFor
-    }
-    class ChatMessageRecord {
-        ChatRole Role
-        string Text
-        string ChannelId / ParticipantId
-    }
-    class ConversationChannelConfig {
-        string Id
-        List~string~ AllowedSenders
-        List~string~ AllowedTools
-        bool RequireApprovalForGoalCreation
-    }
+    class AgentState["AgentState（状態全体）"]
+    class GoalFramework["GoalFramework（枠組み）"]
+    class LongTermGoal["LongTermGoal（長期ゴール）"]
+    class GoalPurpose["GoalPurpose（目的）"]
+    class Roadmap["Roadmap（ロードマップ）"]
+    class RoadmapStep["RoadmapStep（ステップ）"]
+    class ShortTermGoal["ShortTermGoal（短期ゴール）"]
+    class BacklogItem["BacklogItem（候補の落選分）"]
+    class CycleReport["CycleReport（サイクル報告）"]
+    class FrameworkNote["FrameworkNote（枠組みメモ）"]
+    class ConversationOrigin["ConversationOrigin（出所）"]
+    class GoalSchedule["GoalSchedule（定時実行）"]
+    class ScheduledRunQueueItem["ScheduledRunQueueItem（実行待ち）"]
+    class ChatMessageRecord["ChatMessageRecord（会話履歴）"]
+    class ConversationChannelConfig["ConversationChannelConfig（入口設定）"]
 
     AgentState "1" *-- "0..*" GoalFramework : 登録簿
     AgentState "1" *-- "0..*" GoalSchedule
     AgentState "1" *-- "0..*" ScheduledRunQueueItem : 実行キュー
-    AgentState "1" *-- "0..*" ChatMessageRecord : 会話履歴（入口・相手タグ付き）
-    AgentState "1" *-- "0..*" ConversationChannelConfig : 入口設定
-    AgentState ..> GoalFramework : ActiveFrameworkId で参照
-    GoalFramework "1" *-- "1" LongTermGoal : Goal
-    GoalFramework "1" *-- "1" GoalPurpose : Purpose
+    AgentState "1" *-- "0..*" ChatMessageRecord
+    AgentState "1" *-- "0..*" ConversationChannelConfig
+    AgentState ..> GoalFramework : アクティブ（Id参照）
+    GoalFramework "1" *-- "1" LongTermGoal
+    GoalFramework "1" *-- "1" GoalPurpose
     GoalFramework "1" *-- "0..1" Roadmap
     GoalFramework "1" *-- "0..*" ShortTermGoal
     GoalFramework "1" *-- "0..*" BacklogItem
-    GoalFramework "1" *-- "0..*" CycleReport : Reports
-    GoalFramework "1" *-- "0..*" FrameworkNote : Notes
-    GoalFramework "1" *-- "0..1" ConversationOrigin : Origin（出所）
-    GoalFramework ..> GoalFramework : ParentFrameworkId（派生元）
-    GoalFramework ..> GoalSchedule : ScheduleId
-    GoalSchedule ..> GoalFramework : FrameworkId
-    Roadmap "1" *-- "1..*" RoadmapStep : Steps
-    ShortTermGoal ..> RoadmapStep : RoadmapStepId
-    CycleReport ..> ShortTermGoal : ShortTermGoalId
-    CycleReport ..> RoadmapStep : RoadmapStepId
+    GoalFramework "1" *-- "0..*" CycleReport
+    GoalFramework "1" *-- "0..*" FrameworkNote
+    GoalFramework "1" *-- "0..1" ConversationOrigin
+    GoalFramework ..> GoalFramework : 派生元（Id参照）
+    GoalFramework ..> GoalSchedule : Id参照
+    GoalSchedule ..> GoalFramework : Id参照
+    Roadmap "1" *-- "1..*" RoadmapStep
+    ShortTermGoal ..> RoadmapStep : Id参照
+    CycleReport ..> ShortTermGoal : Id参照
+    CycleReport ..> RoadmapStep : Id参照
 ```
 
 報告（`CycleReport`）の中身と、枠組みが持つ記録系クラスは次のとおり。
 
 ```mermaid
 classDiagram
-    class GoalFramework
-    class CycleReport {
-        int CycleNumber
-        string CompletedSummary / FrontDeskHandover
-        string ProgressNote / RoadmapNote
-        string NextProposal
-        string LongTermGoalChangeProposal
-        string InterventionNote
-    }
-    class CycleAttempt {
-        int AttemptNumber
-        string ExecutionSummary
-        List~string~ Evidence
-    }
-    class AttemptStep {
-        int Sequence
-        string ToolName
-        string ArgumentsSummary / ResultSummary
-        bool Succeeded / double DurationMilliseconds
-    }
-    class PhaseRecord {
-        CyclePhaseKind Kind / string Role
-        double DurationMilliseconds
-        List~string~ KnowledgeCategories
-        double LlmWaitMilliseconds / ToolMilliseconds
-    }
-    class ApiCallTiming {
-        string Role / Operation
-        double DurationMilliseconds
-        long RequestChars
-        List~ContextPartSize~ ContextBreakdown
-    }
-    class DirectionCheckRecord {
-        bool OnTrack
-        DriftSeverity Severity
-        string DriftReason / Evidence
-    }
-    class CriteriaFeasibilityRecord {
-        int Round
-        CriteriaFeasibilityDecision Decision
-        List~string~ CriteriaBefore / After
-    }
-    class SupervisorResponseRecord {
-        SupervisorResponseKind Kind
-        string Note / RespondedBy
-    }
-    class SupervisorInstruction {
-        string Text / Source
-    }
-    class SupervisorIntervention {
-        SupervisorInterventionKind Kind
-        string Detail
-    }
-    class CompactionEvent {
-        CompactionRole Role
-        int CycleNumber / int AttemptNumber
-    }
+    class GoalFramework["GoalFramework（枠組み）"]
+    class CycleReport["CycleReport（サイクル報告）"]
+    class CycleAttempt["CycleAttempt（試行）"]
+    class AttemptStep["AttemptStep（ツール呼び出し）"]
+    class PhaseRecord["PhaseRecord（フェーズ記録）"]
+    class ApiCallTiming["ApiCallTiming（API計測）"]
+    class DirectionCheckRecord["DirectionCheckRecord（方向確認）"]
+    class CriteriaFeasibilityRecord["CriteriaFeasibilityRecord（実現可能性）"]
+    class SupervisorResponseRecord["SupervisorResponseRecord（上司応答）"]
+    class SupervisorInstruction["SupervisorInstruction（上司指示）"]
+    class SupervisorIntervention["SupervisorIntervention（介入履歴）"]
+    class CompactionEvent["CompactionEvent（圧縮記録）"]
+    class ShortTermGoal["ShortTermGoal（短期ゴール）"]
 
     GoalFramework "1" *-- "0..*" CycleReport
-    GoalFramework "1" *-- "0..*" SupervisorInstruction : 上司指示
-    GoalFramework "1" *-- "0..*" SupervisorIntervention : 介入履歴
-    GoalFramework "1" *-- "0..*" CompactionEvent : 圧縮記録
-    CycleReport "1" *-- "0..*" CycleAttempt : Attempts
-    CycleReport "1" *-- "0..*" PhaseRecord : Phases
+    GoalFramework "1" *-- "0..*" SupervisorInstruction
+    GoalFramework "1" *-- "0..*" SupervisorIntervention
+    GoalFramework "1" *-- "0..*" CompactionEvent
+    CycleReport "1" *-- "0..*" CycleAttempt
+    CycleReport "1" *-- "0..*" PhaseRecord
     CycleReport "1" *-- "0..1" DirectionCheckRecord
     CycleReport "1" *-- "0..*" CriteriaFeasibilityRecord
-    CycleReport "1" *-- "0..*" SupervisorResponseRecord : 上司応答
-    CycleAttempt "1" *-- "0..*" AttemptStep : Steps（ツール呼び出し）
+    CycleReport "1" *-- "0..*" SupervisorResponseRecord
+    CycleAttempt "1" *-- "0..*" AttemptStep
     CycleAttempt "1" *-- "0..1" DirectionCheckRecord
-    PhaseRecord "1" *-- "0..*" ApiCallTiming : ApiCalls
-    ShortTermGoal "1" *-- "0..*" CriteriaFeasibilityRecord : FeasibilityRecords
+    PhaseRecord "1" *-- "0..*" ApiCallTiming
+    ShortTermGoal "1" *-- "0..*" CriteriaFeasibilityRecord
 ```
 
 ### クラスが持つ情報
@@ -283,6 +151,24 @@ classDiagram
 | `ConversationOrigin` | 出所。入口Id＋相手Id。報告配達の宛先になる |
 | `GoalSchedule` / `ScheduledRunQueueItem` | 定時実行の定義（曜日・時刻・毎週／一回限り・有効無効・発火済み予定時刻）と、発火済みで実行待ちのキュー項目 |
 | `ChatMessageRecord` / `ConversationChannelConfig` | 会話履歴1件（役割・本文・入口・相手）と、入口ごとの許可リスト・使えるツールの絞り込み・承認必須フラグ |
+
+### クラスで何ができるか（メソッド）
+
+状態モデル側のクラスはほぼ情報の入れ物で、メソッドは補助的なものだけ。状態を動かす操作はエンジンとブリッジが持つ。
+
+| クラス | 主要メソッドと役割 |
+|---|---|
+| `AgentState` | `FindFramework`／`FindSchedule`（Idから実体を引く）、`AddUsage`（全体のトークン累計へ加算） |
+| `GoalFramework` | `Create`（枠組みと長期ゴールを同じIdで作る）、`AddUsage`（枠組み累計へ加算） |
+| `GoalPurpose` | `MergeFrom`（部分更新。既存項目は消さない）、`MissingFieldLabels`（不足項目の列挙）、`ToPromptLines`（プロンプト行へ変換） |
+| `FrameworkNote` | `Append`（上限・切り詰め付きで追記）、`RecentLines`（直近メモの行化） |
+| `GoalSchedule` | `NextFireAt`／`DueOccurrence`（次回発火・発火すべき予定の判定）、`ParseTimeOfDay`／`ParseDaysOfWeek`／`ParseRecurrence`（入力の解釈）、`Describe`（表示文） |
+| `ConversationChannelConfig` | `IsSenderAllowed`／`IsToolAllowed`（許可リスト判定）、`Resolve`（入口設定の解決） |
+| `TokenUsage` | `Add`／`MaxWith`（累計と二重計上回避）、`FillCacheFrom`（キャッシュ内訳の補完） |
+| `ApiCallTiming` | `AggregateByRole`（役割別の計測集計） |
+| `GoalCycleEngine`（エンジン） | `StartLoop`／`StopLoopAsync`（常駐ループ）、`RunOneCycleAsync`（1サイクル実行）、`AddFramework`／`ReopenFrameworkAsync`／`DeriveFramework`／`SwitchFrameworkAsync`／`ArchiveFrameworkAsync`（枠組み操作）、`RespondToSupervisorAsync`（確認待ちへの応答）、`Pause`／`Resume`、`CancelCurrentActivity`、`CheckSchedules`（発火判定） |
+| `FrontDeskActionBridge`（ブリッジ） | 窓口ツールの実体。`GetStatusAsync`／`ListGoalsAsync`／`GetFrameworkReportAsync`（読み取り）、`AddGoalAsync`／`ReopenGoalAsync`／`DeriveGoalAsync`／`SwitchGoalAsync`／`ArchiveGoalAsync`／`UpdateGoalPurposeAsync`／`InjectDirectiveAsync`／`RespondAttentionAsync`／`PauseFrameworkAsync`／`ResumeFrameworkAsync`／`CancelCurrentActivityAsync`／スケジュール系（作用） |
+| `FrontDeskService`（会話層） | `SendAsync`（会話ターン）、`PollAdaptersAsync`（入口の新着取得）、`DeliverCycleReportAsync`／`DeliverLoopErrorAsync`（報告配達） |
 
 関係の注意点:
 
