@@ -12,7 +12,7 @@
 |---|------|------|
 | 1 | 形態 | Windowsデスクトップアプリ（WPF）、トレイ常駐でバックグラウンド稼働。Windowsサービスにはしない |
 | 2 | 開発基盤 | .NET 10（LTS）+ Microsoft Agent Framework |
-| 3 | モデル | Azure GPT-6 Luna（既定）／ Meta Model API（Muse Ember 1.1 等）。プロバイダは設定で切り替え（Issue #46）。Responses API を使用 |
+| 3 | モデル | Azure GPT-6 Luna（既定）／ Meta Model API（モデル名は設定で明示指定、既定なし）。プロバイダは設定で切り替え（Issue #46）。Responses API を使用 |
 | 4 | ツール | 登録済みCLI exeのみ実行可能 + ファイル操作の基本ツール（ネイティブ実装） |
 | 5 | スキル | Agent Skills（SKILL.md）形式。1スキル = 1作業手順（複数exe可） |
 | 6 | 最初のスキル | 文書抽出 → 要約レポート（Excel読み取りにOSSの xleak） |
@@ -27,7 +27,7 @@
 | プロバイダ | 選択 | 必須設定 | モデル指定 |
 |---|---|---|---|
 | Azure OpenAI（既定） | 未指定または `AGENT_MODEL_PROVIDER=azure` | `AZURE_OPENAI_ENDPOINT`（`/openai/v1/` まで含める） | `AZURE_OPENAI_DEPLOYMENT`（デプロイ名が URL パスに入る）。認証は `AZURE_OPENAI_API_KEY`、無ければ Entra ID |
-| Meta Model API | `AGENT_MODEL_PROVIDER=meta` | `MODEL_API_KEY` | 既定 `muse-ember-1.1`、`META_MODEL_API_MODEL` で変更可（モデル名は本文で送る）。エンドポイント既定 `https://api.meta.ai/v1`、`META_MODEL_API_ENDPOINT` で変更可 |
+| Meta Model API | `AGENT_MODEL_PROVIDER=meta` | `MODEL_API_KEY` | `META_MODEL_API_MODEL` で明示指定が必須（既定なし。未指定は設定エラーでダミー起動。例 `muse-ember-1.1`。モデル名は本文で送る）。エンドポイント既定 `https://api.meta.ai/v1`、`META_MODEL_API_ENDPOINT` で変更可 |
 
 - どちらも Responses API＋store=false（暗号化推論の持ち越し同梱）で、役割ごとの reasoning effort（`AGENT_REASONING_EFFORT` / `_PLANNER` / `_WORKER` / `_VERIFY` / `_FRONT`）は共通に効く
 - Meta のキーは環境変数／`.env` の `MODEL_API_KEY` からのみ読む（設定プロパティやリポジトリへ平文で置かない）
