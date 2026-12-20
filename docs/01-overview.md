@@ -12,13 +12,27 @@
 |---|------|------|
 | 1 | 形態 | Windowsデスクトップアプリ（WPF）、トレイ常駐でバックグラウンド稼働。Windowsサービスにはしない |
 | 2 | 開発基盤 | .NET 10（LTS）+ Microsoft Agent Framework |
-| 3 | モデル | Azure GPT-6 Luna（当面）。エンドポイント／デプロイ名は設定で外出し、差し替え可能。Responses API を使用 |
+| 3 | モデル | Azure GPT-6 Luna（既定）／ Meta Model API（Muse Ember 1.1 等）。プロバイダは設定で切り替え（Issue #46）。Responses API を使用 |
 | 4 | ツール | 登録済みCLI exeのみ実行可能 + ファイル操作の基本ツール（ネイティブ実装） |
 | 5 | スキル | Agent Skills（SKILL.md）形式。1スキル = 1作業手順（複数exe可） |
 | 6 | 最初のスキル | 文書抽出 → 要約レポート（Excel読み取りにOSSの xleak） |
 | 7 | 統治 | 長期ゴールは版管理。変更はエージェント提案 → 上司役が承認 |
 | 8 | 報告 | 毎サイクル報告する。止まって確認を待つのは重要事項のみ |
 | 9 | 配布 | GitHubリポジトリ + GitHub Actions（Windows）でビルド。リリースは節目のみ（通常は clone して手元ビルド） |
+
+## モデル接続（プロバイダ切り替え、Issue #46）
+
+接続先は環境変数（または exe 隣・作業フォルダ・`%AppData%\WindowsAutonomousAgent\` の `.env`）で切り替える。実環境変数が `.env` より優先される。
+
+| プロバイダ | 選択 | 必須設定 | モデル指定 |
+|---|---|---|---|
+| Azure OpenAI（既定） | 未指定または `AGENT_MODEL_PROVIDER=azure` | `AZURE_OPENAI_ENDPOINT`（`/openai/v1/` まで含める） | `AZURE_OPENAI_DEPLOYMENT`（デプロイ名が URL パスに入る）。認証は `AZURE_OPENAI_API_KEY`、無ければ Entra ID |
+| Meta Model API | `AGENT_MODEL_PROVIDER=meta` | `MODEL_API_KEY` | 既定 `muse-ember-1.1`、`META_MODEL_API_MODEL` で変更可（モデル名は本文で送る）。エンドポイント既定 `https://api.meta.ai/v1`、`META_MODEL_API_ENDPOINT` で変更可 |
+
+- どちらも Responses API＋store=false（暗号化推論の持ち越し同梱）で、役割ごとの reasoning effort（`AGENT_REASONING_EFFORT` / `_PLANNER` / `_WORKER` / `_VERIFY` / `_FRONT`）は共通に効く
+- Meta のキーは環境変数／`.env` の `MODEL_API_KEY` からのみ読む（設定プロパティやリポジトリへ平文で置かない）
+- Meta を選んでキーが無い場合はダミーランナーで起動し、状態表示に設定エラーとして理由が出る
+- 実キーでの実機確認は未実施（2026-12-20 時点。キー設定後に Namiki が確認する）
 
 ## 全体構造
 
