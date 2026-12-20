@@ -32,7 +32,7 @@
 - どちらも Responses API＋store=false（暗号化推論の持ち越し同梱）で、役割ごとの reasoning effort（`AGENT_REASONING_EFFORT` / `_PLANNER` / `_WORKER` / `_VERIFY` / `_FRONT`）は共通に効く
 - Meta のキーは環境変数／`.env` の `MODEL_API_KEY` からのみ読む（設定プロパティやリポジトリへ平文で置かない）
 - Meta を選んでキーが無い場合はダミーランナーで起動し、状態表示に設定エラーとして理由が出る
-- Meta のレスポンスは形式差（複合形式の reasoning id `rs_<resp>:rs_<uuid>`、tools／instructions のエコー等）があるため、SDK が読む前に HTTP ハンドラで最小の正規形へ寄せる（`MetaResponseNormalizingHandler`。Azure 経路は不変）。実機では HTTP 200・正常本文にもかかわらずクライアント側で FormatException となり窓口送信が失敗した（2026-12-20）。正規化後も再発し、reasoning 項目の `encrypted_content` が Base64url 形式（`-` と `_` を含む）で返り、SDK が通常の Base64 として読もうとして落ちることが原因と特定した。そのためレスポンス側で Base64url → 通常の Base64 へ変換し、リクエスト側（履歴の送り返し）で Base64url へ戻す往復変換を行う。変換できない値はその項目から落として応答自体は読める形にする
+- Meta のレスポンスは形式差（複合形式の reasoning id `rs_<resp>:rs_<uuid>`、tools／instructions のエコー等）があるため、SDK が読む前に HTTP ハンドラで最小の正規形へ寄せる（`MetaResponseNormalizingHandler`。Azure 経路は不変）。実機では HTTP 200・正常本文にもかかわらずクライアント側で FormatException となり窓口送信が失敗した（2026-12-20）。正規化後も再発し、reasoning 項目の `encrypted_content` が Base64url 形式（`-` と `_` を含む）で返り、SDK が通常の Base64 として読もうとして落ちることが原因と特定した。そのためレスポンス側で Base64url → 通常の Base64 へ変換し、リクエスト側（履歴の送り返し）で Base64url へ戻す往復変換を行う。変換できない値はその項目から落として応答自体は読める形にする。ただし往復変換後も実機で同じ FormatException が再発したため、正規化をさらに最小形へ絞った（トップレベルは id／object／status／model／output／usage／error／incomplete_details のみ、output 項目は種別ごとの必須項目のみ、id は接頭辞＋英数字のみでハイフンも除去、content 部品の logprobs 等も落とす）。VM 上のモック（窓口ツール付き・正規化ハンドラ経由・ja-JP カルチャ・実機形式の本文）では再現しなかったため、原因項目の特定には至っていない。窓口のエラー表示には最内例外とスタック先頭数フレームを含めるようにし、再発時に発生箇所を特定できるようにした
 - 窓口応答の取得に失敗した場合は、プロバイダ・モデル・例外の種類と発生箇所を付けたメッセージで表示する
 
 ## 全体構造
