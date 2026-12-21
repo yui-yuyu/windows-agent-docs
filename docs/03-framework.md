@@ -139,7 +139,7 @@ classDiagram
 
 | クラス | 持つ情報の要点 |
 |---|---|
-| `AgentState` | 状態全体。枠組み登録簿、アクティブ枠組みId、一時停止フラグ、スケジュールと実行キュー、窓口の会話履歴（入口・相手タグ付きで1本）、入口設定、全体のトークン累計 |
+| `AgentState` | 状態全体。枠組み登録簿、アクティブ枠組みId、一時停止フラグ、スケジュールと実行キュー、共通受信箱・送信箱、窓口の会話履歴（入口・相手タグ付きで1本）、入口設定、全体のトークン累計 |
 | `GoalFramework` | 枠組み1つ分。長期ゴール・目的・ロードマップ・短期ゴール・バックログ・報告・教訓（`Lessons`、文字列リスト）・枠組みメモ・上司指示・介入履歴・圧縮記録を所有。出所、派生元Idと親要約、専用フォルダ名、スケジュールIdと実行回、確認待ちサイクル番号、停滞カウンタ、枠組み単位のトークン累計も持つ |
 | `LongTermGoal` | 目標の文。タイトル・説明・完了条件、版（`Version`）と変更履歴（承認者つき）、状態（Draft／Active／Achieved／Suspended） |
 | `GoalPurpose` | 目的。何のため／背景／受け手／成功の定義／非ゴール／成果物ファイルの要否（`ArtifactFileRequired`、未記録は既定の不要）。部分更新（`MergeFrom`）とプロンプト行への変換を持つ |
@@ -151,6 +151,7 @@ classDiagram
 | `ConversationOrigin` | 出所。入口Id＋相手Id。報告配達の宛先になる |
 | `GoalSchedule` / `ScheduledRunQueueItem` | 定時実行の定義（曜日・時刻・毎週／一回限り・有効無効・発火済み予定時刻）と、発火済みで実行待ちのキュー項目 |
 | `ChatMessageRecord` / `ConversationChannelConfig` | 会話履歴1件（役割・本文・入口・相手）と、入口ごとの許可リスト・使えるツールの絞り込み・承認必須フラグ |
+| `InboxEvent` / `OutboxMessage` | 永続化された共通受信箱・送信箱の1件（Issue #41）。種別・入口・相手・本文／参照・時刻・状態・重複防止キー・試行回数・エラー・次回試行時刻を持つ。終端状態は各200件まで保持し、未処理・未配達は落とさない |
 
 ### クラスで何ができるか（メソッド）
 
@@ -168,7 +169,7 @@ classDiagram
 | `ApiCallTiming` | `AggregateByRole`（役割別の計測集計） |
 | `GoalCycleEngine`（エンジン） | `StartLoop`／`StopLoopAsync`（常駐ループ）、`RunOneCycleAsync`（1サイクル実行）、`AddFramework`／`ReopenFrameworkAsync`／`DeriveFramework`／`SwitchFrameworkAsync`／`ArchiveFrameworkAsync`（枠組み操作）、`RespondToSupervisorAsync`（確認待ちへの応答）、`Pause`／`Resume`、`CancelCurrentActivity`、`CheckSchedules`（発火判定） |
 | `FrontDeskActionBridge`（ブリッジ） | 窓口ツールの実体。`GetStatusAsync`／`ListGoalsAsync`／`GetFrameworkReportAsync`（読み取り）、`AddGoalAsync`／`ReopenGoalAsync`／`DeriveGoalAsync`／`SwitchGoalAsync`／`ArchiveGoalAsync`／`UpdateGoalPurposeAsync`／`InjectDirectiveAsync`／`RespondAttentionAsync`／`PauseFrameworkAsync`／`ResumeFrameworkAsync`／`CancelCurrentActivityAsync`／スケジュール系（作用） |
-| `FrontDeskService`（会話層） | `SendAsync`（会話ターン）、`PollAdaptersAsync`（入口の新着取得）、`DeliverCycleReportAsync`／`DeliverLoopErrorAsync`（報告配達） |
+| `FrontDeskService`（会話層） | `SendAsync`（受信箱経由の会話ターン）、`EnqueueConversationAsync`（受信箱投入）、`PollAdaptersAsync`（入口の新着取得）、`ProcessPendingAsync`（単一ワーカーで受信箱・送信箱を処理）、`ResumePendingAsync`（再起動後の再開）、`DeliverCycleReportAsync`／`DeliverLoopErrorAsync`（報告配達要求の受信箱投入） |
 
 関係の注意点:
 
@@ -244,7 +245,7 @@ classDiagram
 
 - **登録**: 窓口ツール `add_schedule`／`list_schedules`／`cancel_schedule`。指定できるのは曜日・時刻、毎週／一回限り（日付まで決まった一回限りは日時指定）、内容（ゴール文＋目的。目的の深掘りは通常ゴールと同じ作法）。登録時に枠組みを1つ作るが、発火時刻までは開始しない（アクティブ化もしない）
 - **枠組みとゴールの管理**: スケジュール1つに枠組み1つ。長期ゴールは「繰り返しの仕事そのもの」、目的は毎回共通、ロードマップは実行回ごとに作り直す（版は実行回に揃える）、報告・履歴は実行回ごとに枠組みへ積み上がる。ワーカー／プランナーの文脈は枠組み単位で維持されるため、回をまたいで引き継がれる（前回との差分を見られる）
-- **発火と実行キュー**: 発火判定はループ本体とは別のタスクで定期的に回し、サイクル実行中・一時停止中・確認待ち中でも発火分を実行キューへ入れる。現在の枠組みが回せない状態（達成・次回待ち・アクティブ無し）になったらキューの先頭を開始する。並列実行はしない。同じスケジュールの実行待ちが既にあれば1件に集約する
+- **発火と実行キュー**: 発火判定はループ本体とは別のタスクで定期的に回し、サイクル実行中・一時停止中・確認待ち中でも発火分を実行キューへ入れる。現在の枠組みが回せない状態（達成・次回待ち・アクティブ無し）になったらキューの先頭を開始する。並列実行はしない。同じスケジュールの実行待ちが既にあれば1件に集約する。発火は共通受信箱にも記録し、開始で処理中、今回分の達成で完了、取消・破棄で失敗へ遷移させる（Issue #41）。実行の駆動は一時停止・確認待ち・作業中の順番待ちを壊さないため既存の実行キューのままで、受信箱は起動要因の共通記録として対で持つ。旧 state.json の実行待ちには起動時照合で受信イベントを補い、対応する実行待ちも実行中の回も無い記録は失敗として残す
 - **実行回管理**: 発火で新しい実行回（第N回）が始まり、ロードマップを作り直して今回分を進める。今回分が達成したら次回待ちへ戻り、次回発火までは待機して LLM を呼ばない。定時実行の枠組みは、実行回が始まっている間だけサイクルを回す（手動で切り替えても発火前・次回待ちでは回らない）
 - **寝過ごし**: アプリ停止中に時刻を過ぎていたら、起動時に直近1回分だけ即実行する（溜まった分を全部実行しない）。発火済みの予定時刻を状態に記録し、同じ予定では二度発火しない
 - **一回限り**: 実行開始で無効化される。取消（`cancel_schedule`）は以後の発火と実行待ち分を止め、実行中の回はそのまま続く。枠組みのアーカイブでもスケジュールは止まる
