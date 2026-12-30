@@ -142,3 +142,22 @@ Windows 画面はデバッグ・観測用であり、本番の報告先は窓口
 
 - reasoning effort は全役割 `xhigh` が既定で、役割別に設定できる（プランナー／ワーカー／検証者（方向確認）／窓口）
 - 文脈圧縮の要約生成の内部呼び出しは役割セッションではないため effort 指定の対象外（モデル既定）
+
+## 実装の置き場所（Issue #53）
+
+LLM呼び出しの境界は役割別インターフェースに分け、利用側へ必要な役割だけを渡す:
+`IPlannerRunner`／`IWorkerRunner`／`IVerifierRunner`／`IFrontDeskRunner`／
+`ICuratorRunner` と、役割をまたぐ途中経過イベントの `IRunnerEvents`。
+複合の `IAgentRunner` は実装の組み立て側（画面）だけが受け取り、
+エンジンにはプランナー／ワーカー／検証者／整理役／イベント、
+会話層には窓口、ブリッジにはプランナーだけを渡す。
+
+実装は `src/Agent.Core/Engine/Runners/` 配下に置く。MAF実装は
+`Maf/`（共有基盤 `MafAgentRuntime` と役割別ランナー、委譲のみの
+`MafAgentRunner`）、ダミー実装は `Dummy/`（同じ切り方）、指示文は
+`Prompts/` に役割ごとに置く。`Engine/` 配下はほかに `Cycle/`
+（ゴールサイクル）、`FrontDesk/`（会話層）、`Transport/`
+（セッションログ・リクエストポリシー等）へ分け、名前空間も
+フォルダ構成に合わせる。挙動・指示文・セッション保存形式は
+この分離では変えていない。並列実行（Issue #12）は別途で、
+プランナー／ワーカーのセッションは単一インスタンス前提のまま。

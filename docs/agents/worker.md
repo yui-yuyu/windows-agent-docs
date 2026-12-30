@@ -2,7 +2,7 @@
 
 
 !!! note "このページの読み方"
-    プロンプト全文はコード（`src/Agent.Core/Engine/MafAgentRunner.cs`、commit `63ede28` 時点）から転記した。`{{...}}` は実行時に差し込まれる動的部分のプレースホルダで、何が入るかは各節で説明する。指示文やツール構成を変更したら、このページも合わせて更新すること（コードが正本）。
+    プロンプト全文はコード（`src/Agent.Core/Engine/Runners/Prompts/WorkerPrompts.cs`、commit `63ede28` 時点）から転記した。`{{...}}` は実行時に差し込まれる動的部分のプレースホルダで、何が入るかは各節で説明する。指示文やツール構成を変更したら、このページも合わせて更新すること（コードが正本）。
 
     全役割共通: モデルは Azure OpenAI（Responses API）、履歴は `store=false`（クライアント側管理、推論の暗号化コンテンツ同梱）。推論 effort は既定 `xhigh` で、全体 `AGENT_REASONING_EFFORT` と役割別環境変数で変更できる。文脈圧縮は要約戦略で、推定トークン数がトリガー（既定200,000、`AGENT_PLANNER_COMPACT_TRIGGER_TOKENS`）を超えたら目標（既定100,000、`AGENT_PLANNER_COMPACT_TARGET_TOKENS`）以下まで要約し、直近10グループを保持する（圧縮のある役割のみ）。
 
