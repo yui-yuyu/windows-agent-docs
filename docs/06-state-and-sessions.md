@@ -49,14 +49,15 @@ flowchart TB
     subgraph registry["レジストリ（組み立て側・所有者）"]
         subgraph pair["枠組みごとの組"]
             session["WorkerSession<br/>セッション管理"]
-            runner["WorkerRunner<br/>プロンプト組み立て・実行・結果解釈"]
-            factory["WorkerAgentFactory<br/>指示文とツールの組み立て"]
+            runner["WorkerRunner<br/>実行・結果解釈"]
+            factory["WorkerAgentFactory<br/>指示文・ターンプロンプトとツールの組み立て"]
         end
     end
     file["保存ファイル<br/>worker-枠組みId.json"]
     engine -->|"WorkerFor(枠組み) で Runner を取得"| registry
     engine -->|"アーカイブ破棄・中止時無効化を依頼"| registry
     runner -->|"リースを借りて用意・保存を頼む"| session
+    runner -->|"kind と材料を渡してターンプロンプトを受け取る"| factory
     session -->|"エージェント生成を頼む"| factory
     session <-->|"保存・復元"| file
 ```
@@ -75,7 +76,7 @@ flowchart TB
 |---|---|
 | 共有基盤（`MafAgentRuntime`） | クライアント、計測、ナレッジ配布、観測先。全枠組み・全役割で共有 |
 | 枠組み（`GoalFramework`） | 生成時に固定。ゴール版・目的・枠組みメモの書き換えを参照経由で最新として見る |
-| エージェント工場（`WorkerAgentFactory`） | 指示文とツール一式の組み立て |
+| エージェント工場（`WorkerAgentFactory`） | 指示文合成・kind で切り替わるターンプロンプト・ツール一式の組み立て。同じ実体が `WorkerRunner` へも注入される |
 | 保存ファイルパス／ロック | 生成時に確定／リース・破棄・無効化の直列化 |
 | エージェント／セッション | 現在の構成と会話履歴。無効化・破棄で空に戻る |
 | 長期ゴールの版／現在のスキル名 | 版上げ・スキル変更の検知 |
