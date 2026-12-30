@@ -147,7 +147,15 @@ Windows 画面はデバッグ・観測用であり、本番の報告先は窓口
 
 LLM呼び出しの境界は役割別インターフェースに分け、利用側へ必要な役割だけを渡す:
 `IPlannerRunner`／`IWorkerRunner`／`IVerifierRunner`／`IFrontDeskRunner`／
-`ICuratorRunner` と、役割をまたぐ途中経過イベントの `IRunnerEvents`。
+`ICuratorRunner`。途中経過の通知（計測・usage・圧縮検出・ナレッジ配布・
+ステップ記録・窓口ツール呼び出し・診断）は実働と切り分け、通知先
+`IAgentCallObserver` として組み立て側から注入する。既定実装
+`RunnerEventHub` がイベント（購読側は `IRunnerEvents` ほか）として流し、
+計測ログファイルへの追記も担う。無効実装 `NullAgentCallObserver` もある。
+継承は使わず合成（委譲）のみで、計測の段取り（セッションログ開始、
+プロンプト文字数申告、実行、計測通知、usage確定と通知、圧縮検出通知）は
+観測付き実行ラッパー `AgentCallExecutor.RunObservedAsync` に集約し、
+役割別ランナーはプロンプト組み立てと結果解釈だけを行う。
 
 プランナーとワーカーは**枠組みごとのインスタンス**で、生成時に
 `GoalFramework` 実体とセッション保存ファイルのパスが固定される。
@@ -164,11 +172,13 @@ LLM呼び出しの境界は役割別インターフェースに分け、利用�
 残し、メモリ上のインスタンスだけ捨てる。窓口は会話キーごとの
 セッション辞書のまま、検証者・整理役は単発のため枠組みに依らない。
 複合の `IAgentRunner` は実装の組み立て側（画面）だけが受け取り、
-レジストリと検証者／窓口／整理役／イベントとして利用側へ渡す。
+レジストリと検証者／窓口／整理役として利用側へ渡す。途中経過イベントは
+複合に含めず、組み立て側が生成した観測先から購読する。
 
 実装は `src/Agent.Core/Engine/Runners/` 配下に置く。MAF実装は
-`Maf/`（共有基盤 `MafAgentRuntime` と役割別ランナー、組み立てと委譲の
-`MafAgentRunner`）、ダミー実装は `Dummy/`（同じ切り方）、指示文は
+`Maf/`（共有基盤 `MafAgentRuntime`、観測付き実行 `AgentCallExecutor` と
+役割別ランナー、組み立てと委譲の `MafAgentRunner`）、ダミー実装は
+`Dummy/`（同じ切り方で、通知先も同じ観測先インターフェース）、指示文は
 `Prompts/` に役割ごとに置く。`Engine/` 配下はほかに `Cycle/`
 （ゴールサイクル）、`FrontDesk/`（会話層）、`Transport/`
 （セッションログ・リクエストポリシー等）へ分け、名前空間も
