@@ -178,9 +178,13 @@ LLM呼び出しの境界は役割別インターフェースに分け、利用�
 なく**組み立て側が所有**する。生成・保持は
 `IFrameworkRunnerRegistry` が担い、枠組みごとにセッション管理
 （`PlannerSession`／`WorkerSession`）と Runner の組を作って、Runner へ
-セッション管理を注入する。Runner は実行のたびにセッション管理へ
-直列化と読み込み・保存を頼み、プロンプト組み立て・実行・結果解釈
-だけを行う。アーカイブ時の破棄はレジストリ経由でセッション側へ
+セッション管理を注入する。ワーカーは実行手順の管理
+（`WorkerRunner`: 準備→実行→保存→結果解釈の順序）とターン実行
+（`WorkerTurnExecutor`: 準備済みの材料 `PreparedSession` を受け取り、
+プロンプト組み立てと実行だけを行い、履歴の保存場所や復元方法は
+知らない）に分ける。ロードは実行本体より前に出すが、エンジン
+までは引き上げない。Dummy側も同じ形（`DummyWorkerRunner`／
+`DummyWorkerTurnExecutor`）。アーカイブ時の破棄はレジストリ経由でセッション側へ
 直接届き、エンジンへ MAF の型（エージェント／セッション）や保存
 形式は漏らさない。枠組みのアーカイブ時はレジストリから組を外し、
 ワーカーのセッション保存ファイルを破棄する。このプロセスで一度も
@@ -207,6 +211,7 @@ LLM呼び出しの境界は役割別インターフェースに分け、利用�
 | `KnowledgeDistributionState` | 配布済み指紋。セッション管理が所有し、保存成功後に確定 |
 | `SessionGate`／`ConversationSessions` | 実行区間の直列化と配布状態の確定・破棄（窓口は会話単位） |
 | `Maf/WorkerAgentFactory` | ワーカーの材料収集とエージェント生成 |
+| `Maf/WorkerRunner`／`Maf/WorkerTurnExecutor` | ワーカーの実行手順管理／準備済み材料でのターン実行 |
 | `Maf/MafAgentRunner` | 組み立てと委譲 |
 
 セッション管理は `Maf/Sessions/`

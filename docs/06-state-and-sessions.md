@@ -50,7 +50,8 @@ flowchart TB
     subgraph registry["レジストリ（組み立て側・所有者）"]
         subgraph pair["枠組みごとの組"]
             session["WorkerSession<br/>履歴の保存・復元・破棄と直列化ロック"]
-            runner["WorkerRunner<br/>実行・結果解釈"]
+            runner["WorkerRunner<br/>準備→実行→保存→結果解釈の手順管理"]
+            turn["WorkerTurnExecutor<br/>準備済み材料でプロンプト組み立て・実行"]
             factory["WorkerAgentFactory<br/>材料収集とエージェント生成"]
             prompts["WorkerPrompts<br/>指示文・ターンプロンプトの文面"]
         end
@@ -59,7 +60,8 @@ flowchart TB
     engine -->|"WorkerFor(枠組み) で Runner を取得"| registry
     engine -->|"アーカイブ破棄を依頼"| registry
     runner -->|"直列化して読み込み・保存を頼む"| session
-    runner -->|"kind と材料を渡してターンプロンプトを受け取る"| prompts
+    runner -->|"PreparedSession を渡してターン実行を頼む"| turn
+    turn -->|"kind と材料を渡してターンプロンプトを受け取る"| prompts
     factory -->|"材料を渡して指示文を受け取る"| prompts
     session -->|"実行ごとにエージェント生成を頼む"| factory
     session <-->|"読み込み・保存"| file
