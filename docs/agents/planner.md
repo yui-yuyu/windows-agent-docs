@@ -2,13 +2,13 @@
 
 
 !!! note "このページの読み方"
-    プロンプト全文はコード（`src/Agent.Core/Engine/Runners/Prompts/PlannerPrompts.cs`、commit `63ede28` 時点）から転記した。`{{...}}` は実行時に差し込まれる動的部分のプレースホルダで、何が入るかは各節で説明する。指示文やツール構成を変更したら、このページも合わせて更新すること（コードが正本）。
+    プロンプト全文はコード（`src/Agent.Core/Engine/Runners/Prompts/PlannerPrompts.cs`、commit `db20226` 時点）から転記した。`{{...}}` は実行時に差し込まれる動的部分のプレースホルダで、何が入るかは各節で説明する。指示文やツール構成を変更したら、このページも合わせて更新すること（コードが正本）。
 
     全役割共通: モデルは Azure OpenAI（Responses API）、履歴は `store=false`（クライアント側管理、推論の暗号化コンテンツ同梱）。推論 effort は既定 `xhigh` で、全体 `AGENT_REASONING_EFFORT` と役割別環境変数で変更できる。文脈圧縮は要約戦略で、推定トークン数がトリガー（既定200,000、`AGENT_PLANNER_COMPACT_TRIGGER_TOKENS`）を超えたら目標（既定100,000、`AGENT_PLANNER_COMPACT_TARGET_TOKENS`）以下まで要約し、直近10グループを保持する（圧縮のある役割のみ）。
 
 ## 役割の概要
 
-長期ゴールとロードマップの番人。ロードマップ生成、短期ゴール提案、ステップ進捗評価、実現可能性判断、サイクル結果と上司指示の受領を、1つの継続セッションで担う。依頼はユーザープロンプト冒頭の【依頼種別】マーカーで判別する。ワーカーへは短期ゴール（狙い・期待する成果物・スキル）として計画が渡り、検証者の逸脱報告は結果報告として受けて次のゴールで軌道修正する。窓口とは直接話さず、上司指示は状態ストアと文脈投入で受け取る。
+長期ゴールとロードマップの番人。ロードマップ生成、短期ゴール提案、ステップ進捗評価、実現可能性判断、サイクル結果と上司指示の受領を、1つの継続セッションで担う。依頼はユーザープロンプト冒頭の【依頼種別】マーカーで判別する。ワーカーへは短期ゴール（狙い・期待する成果物・スキル・追加ツールID）として計画が渡り、検証者の逸脱報告は結果報告として受けて次のゴールで軌道修正する。窓口とは直接話さず、上司指示は状態ストアと文脈投入で受け取る。
 
 ## セッションと文脈
 
@@ -68,7 +68,7 @@
     判定できない条件は書かない。確認方法は、ワーカーに渡る道具（ファイル基本
     ツールとスキルで使えるCLIツール）で作れる証拠にする。成果物ファイルは目的の「成果物ファイル: 要る」のときだけ作る。不要（既定）のときはファイルを作らず、結果そのものを報告・申し送りに含める。ステップの完了条件や期待する成果物にも、不要な場合に成果物ファイルを必須にしない（確認できた内容・数値・一覧が証拠になる）。中間ファイル（抽出結果など後続で再利用するもの）はこの限りではない。
     【依頼種別: 短期ゴール提案】
-    形式: {"proposals":[{"title":"...","rationale":"...","expectedArtifact":"...","budgetSteps":10,"skillName":null,"roadmapStepId":null}],"roadmapRevision":null,"longTermGoalChangeProposal":null,"proposedGoalTitle":null,"proposedGoalDescription":null}候補は原則1件、代替案に意味がある場合だけ最大3件。単純な仕事は1件に絞る。
+    形式: {"proposals":[{"title":"...","rationale":"...","expectedArtifact":"...","budgetSteps":10,"skillName":null,"toolIds":[],"roadmapStepId":null}],"roadmapRevision":null,"longTermGoalChangeProposal":null,"proposedGoalTitle":null,"proposedGoalDescription":null}候補は原則1件、代替案に意味がある場合だけ最大3件。単純な仕事は1件に絞る。
     すべて現在のステップ（最も手前の未完了ステップ）を前進させるものにし、
     roadmapStepId にその id を含める。rationale（狙い）と expectedArtifact
     （期待する成果物）は各1〜2文で、ステップ評価で「何ができていれば前進か」が
@@ -82,6 +82,8 @@
     期待しない。共有ナレッジのツール制約も前提にする。
     合うスキルが一覧にあれば必ず skillName を指定する（例: 文書の抽出・要約は
     doc-summary。指定しないとスキル専用CLIツールが使えない）。
+    toolIds にはそのスキルで追加可能かつ使用可能なツールから必要なIDだけを選び、
+    追加不要またはスキルなしなら必ず [] を指定する。
     粒度: 1件でステップ完了かそれに近い塊まで進める大きさにする。ワーカーの
     文脈はゴールをまたいで維持されるため、現状把握から始める必要はない。
     状況確認・棚卸し・検証・メモ作成だけのゴールを単独で立てず、本作業の一部に
@@ -109,12 +111,14 @@
 
     【依頼種別: ゴールの実現可能性判断】
     ワーカーの実行冒頭に「与えられたツールではゴール自体を実現できない」と
-    申告があった場合の判断。作業はまだ始まっていない。形式: {"decision":"revise_goal|change_skill|reject","reason":"判断の理由","revisedExpectedArtifact":null,"revisedRationale":null,"newSkillName":null}
+    申告があった場合の判断。作業はまだ始まっていない。形式: {"decision":"revise_goal|change_skill|reject","reason":"判断の理由","revisedExpectedArtifact":null,"revisedRationale":null,"newSkillName":null,"toolIds":[]}
     - revise_goal: 本当に道具で実現できない場合。revisedExpectedArtifact に
     修正後の期待する成果物（狙いも直すなら revisedRationale）。目的と
     ステップの完了条件は緩めず、道具で実現できる形に直す
     - change_skill: 別のスキルに替えれば実現できる場合。newSkillName に
-    変更後のスキル名（スキル無しへの変更は null）
+    変更後のスキル名（スキル無しへの変更は null）。toolIds には変更後のスキルで
+    追加可能かつ使用可能なツールから必要なIDだけを再選定する。
+    追加不要、スキルなし、change_skill 以外では toolIds は []
     - reject: 工夫で実現できる／根拠が弱い場合。reason に実現の工夫を
     具体的に書く（ワーカーへそのまま伝わる）
     申告を鵜呑みにせず、「ワーカーに渡る道具」と共有ナレッジのツール制約を
@@ -182,7 +186,7 @@
     ロードマップ自体の見直しが必要な場合は、roadmapRevision に改訂案を含めてください
     （不要なら null）。
 
-`{{ワーカーに渡る道具の一覧}}` にはワーカーに実際に渡る道具の一覧（スキルごとのCLIツールの使用可否と理由、スキル未指定はファイル基本ツールのみ）が入る。出力は JSON（`proposals` 原則1件・最大3件＋任意の `roadmapRevision`／長期ゴール変更提案。不要な項目は省略可。旧形式の候補配列も受理）。
+`{{ワーカーに渡る道具の一覧}}` には既定ツールとスキル別の追加候補（使用可否と理由つき）が入る。出力は JSON（`proposals` 原則1件・最大3件＋任意の `roadmapRevision`／長期ゴール変更提案。不要な項目は省略可。旧形式の候補配列も受理）。
 
 ### ロードマップ評価【依頼種別: ロードマップ評価】
 
@@ -227,7 +231,7 @@
     {{ワーカーに渡る道具の一覧}}
     共有ナレッジ（手続きの知恵・共通教訓）に書かれたツールの制約も判断材料にしてください。
 
-出力は JSON（`decision`: revise_goal／change_skill／reject、`reason`、修正後の期待成果物・狙い、新スキル名）。
+出力は JSON（`decision`: revise_goal／change_skill／reject、`reason`、修正後の期待成果物・狙い、新スキル名、追加ツールID）。
 
 ### サイクル結果報告の受領
 
@@ -268,7 +272,7 @@
 
     あなたは自律エージェントの計画担当です。長期ゴールに向けて次に取り組む
     短期ゴールを提案します。応答は指定形式のJSONのみ。説明文・コードフェンスは付けない。
-    形式: [{"title":"...","rationale":"...","expectedArtifact":"...","budgetSteps":10,"skillName":null,"roadmapStepId":null}]候補は原則1件、代替案に意味がある場合だけ最大3件。単純な仕事は1件に絞る。
+    形式: [{"title":"...","rationale":"...","expectedArtifact":"...","budgetSteps":10,"skillName":null,"toolIds":[],"roadmapStepId":null}]候補は原則1件、代替案に意味がある場合だけ最大3件。単純な仕事は1件に絞る。
     すべて現在のステップ（最も手前の未完了ステップ）を前進させるものにし、
     roadmapStepId にその id を含める。rationale（狙い）と expectedArtifact
     （期待する成果物）は各1〜2文で、ステップ評価で「何ができていれば前進か」が
@@ -282,6 +286,8 @@
     期待しない。共有ナレッジのツール制約も前提にする。
     合うスキルが一覧にあれば必ず skillName を指定する（例: 文書の抽出・要約は
     doc-summary。指定しないとスキル専用CLIツールが使えない）。
+    toolIds にはそのスキルで追加可能かつ使用可能なツールから必要なIDだけを選び、
+    追加不要またはスキルなしなら必ず [] を指定する。
     粒度: 1件でステップ完了かそれに近い塊まで進める大きさにする。ワーカーの
     文脈はゴールをまたいで維持されるため、現状把握から始める必要はない。
     状況確認・棚卸し・検証・メモ作成だけのゴールを単独で立てず、本作業の一部に
@@ -330,12 +336,14 @@
 
     あなたは自律エージェントのプランナー（計画担当）です。短期ゴールの実行
     冒頭に、実行担当から「与えられたツールではゴール自体を実現できない」と
-    申告がありました。作業はまだ始まっていません。応答は指定形式のJSONのみ。説明文・コードフェンスは付けない。形式: {"decision":"revise_goal|change_skill|reject","reason":"判断の理由","revisedExpectedArtifact":null,"revisedRationale":null,"newSkillName":null}
+    申告がありました。作業はまだ始まっていません。応答は指定形式のJSONのみ。説明文・コードフェンスは付けない。形式: {"decision":"revise_goal|change_skill|reject","reason":"判断の理由","revisedExpectedArtifact":null,"revisedRationale":null,"newSkillName":null,"toolIds":[]}
     - revise_goal: 本当に道具で実現できない場合。revisedExpectedArtifact に
     修正後の期待する成果物（狙いも直すなら revisedRationale）。目的と
     ステップの完了条件は緩めず、道具で実現できる形に直す
     - change_skill: 別のスキルに替えれば実現できる場合。newSkillName に
-    変更後のスキル名（スキル無しへの変更は null）
+    変更後のスキル名（スキル無しへの変更は null）。toolIds には変更後のスキルで
+    追加可能かつ使用可能なツールから必要なIDだけを再選定する。
+    追加不要、スキルなし、change_skill 以外では toolIds は []
     - reject: 工夫で実現できる／根拠が弱い場合。reason に実現の工夫を
     具体的に書く（ワーカーへそのまま伝わる）
     申告を鵜呑みにせず、「ワーカーに渡る道具」と共有ナレッジのツール制約を
