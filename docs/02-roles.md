@@ -194,19 +194,31 @@ LLM呼び出しの境界は役割別インターフェースに分け、利用�
 レジストリと検証者／窓口／整理役として利用側へ渡す。途中経過イベントは
 複合に含めず、組み立て側が生成した観測先から購読する。
 
-実装は `src/Agent.Core/Engine/Runners/` 配下に置く。MAF実装は
-`Maf/`（共有基盤 `MafAgentRuntime`、観測付き実行 `AgentCallExecutor`、
-役割別ランナー、ワーカー用エージェント生成
-`WorkerAgentFactory`、
-組み立てと委譲の `MafAgentRunner`）、セッション管理は `Maf/Sessions/`
+実装は `src/Agent.Core/Engine/Runners/` 配下に置く。共有基盤は
+1クラスにまとめず、責任ごとに分けて組み立て側が注入する。
+
+| 部品 | 責任 |
+|---|---|
+| `Maf/MafChatClientFactory` | プロバイダ別クライアント生成（Azure／Meta、store=false） |
+| `Maf/MafAgentFactory` | エージェント生成、推論 effort、圧縮プロバイダ |
+| `Maf/MafOneShotRunner` | 新規セッションでの単発実行 |
+| `Maf/AgentCallExecutor` | 観測付き実行（計測・usage・圧縮検出の段取り） |
+| `KnowledgeDistributor` | 共有ナレッジの配布内容の決定、配布通知 |
+| `KnowledgeDistributionState` | 配布済み指紋。セッション管理が所有し、保存成功後に確定 |
+| `SessionGate`／`ConversationSessions` | 実行区間の直列化と配布状態の確定・破棄（窓口は会話単位） |
+| `Maf/WorkerAgentFactory` | ワーカーの材料収集とエージェント生成 |
+| `Maf/MafAgentRunner` | 組み立てと委譲 |
+
+セッション管理は `Maf/Sessions/`
 （`WorkerSession`／`PlannerSession`／`FrontDeskSessions` と、保存
 ファイルの共通部品 `AgentSessionFileStore`）、ダミー実装は
 `Dummy/`（同じ切り方で、文脈管理も `DummyWorkerSession`／
-`DummyPlannerSession` へ分け、通知先も同じ観測先インターフェース）、指示文は
+`DummyPlannerSession` へ分け、配布は同じ `KnowledgeDistributor` を使い、
+合成計測は `DummyCallMeasurement`、通知先も同じ観測先インターフェース）、指示文は
 `Prompts/` に役割ごとに置く。`Engine/` 配下はほかに `Cycle/`
 （ゴールサイクル）、`FrontDesk/`（会話層）、`Transport/`
 （セッションログ・リクエストポリシー等）へ分け、名前空間も
 フォルダ構成に合わせる。挙動・指示文・セッション保存形式は
 この分離では変えていない。並列実行（Issue #12）は別途だが、
-枠組み単位の直列化は各セッション管理のロックが担うため、
+枠組み単位の直列化は各セッション管理の `SessionGate` が担うため、
 将来の枠組み並行実行を妨げない形になっている。
