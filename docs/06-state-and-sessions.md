@@ -49,8 +49,8 @@ flowchart TB
     engine["エンジン<br/>役割インターフェースだけ見る"]
     subgraph registry["レジストリ（組み立て側・所有者）"]
         subgraph pair["枠組みごとの組"]
-            session["WorkerSession<br/>履歴の保存・復元・破棄と直列化ロック"]
-            runner["WorkerRunner<br/>準備→実行→保存→結果解釈の手順管理"]
+            session["WorkerSession<br/>RunTurnAsync で実行区間の順序を保証"]
+            runner["WorkerRunner<br/>実行内容と応答解釈を渡す"]
             turn["WorkerTurnExecutor<br/>準備済み材料でプロンプト組み立て・実行"]
             factory["WorkerAgentFactory<br/>材料収集とエージェント生成"]
             prompts["WorkerPrompts<br/>指示文・ターンプロンプトの文面"]
@@ -59,7 +59,7 @@ flowchart TB
     file["保存ファイル<br/>worker-枠組みId.json"]
     engine -->|"WorkerFor(枠組み) で Runner を取得"| registry
     engine -->|"アーカイブ破棄を依頼"| registry
-    runner -->|"直列化して読み込み・保存を頼む"| session
+    runner -->|"RunTurnAsync に実行と結果組み立てを渡す"| session
     runner -->|"PreparedSession を渡してターン実行を頼む"| turn
     turn -->|"kind と材料を渡してターンプロンプトを受け取る"| prompts
     factory -->|"材料を渡して指示文を受け取る"| prompts
@@ -72,6 +72,7 @@ flowchart TB
 | 実行ごとの組み立て | エージェント（指示文＋ツール一式）は実行のたびにその時点の材料（スキル・ツール構成・目的）で組み立て、終われば捨てる。スキル変更・版上げの作り直し判定は要らない |
 | 残るもの | セッション履歴だけ。実行前に保存ファイルから読み込み、実行後に保存する |
 | 直列化 | 実行区間（読み込み→実行→保存）は枠組み単位の `SessionGate` で直列化され、破棄も同じゲートで待つため実行中を横から消せない。将来の並行実行（Issue #12）を妨げない |
+| 記述形式 | `WorkerSession.RunTurnAsync(goal, execute, projectResult, ct)` のコールバック方式。ロード→試行開始→実行→保存→結果組み立ての順序はセッション側が一箇所で保証し、Runner は実行内容と応答解釈だけを渡す。保存忘れ・保存順序の間違い・直列化区間の切り離しを構造的に防ぐ。Dummyワーカーも同じ形。プランナー／窓口は従来の手続き型のまま |
 | 中止・エラー時 | 履歴を保存しないため、最後に保存できた状態が残る。無効化という操作は無い |
 | 遅延生成 | 組の生成は軽く、履歴の読み込み・ファイル生成は初回実行時まで行わない |
 | 実体の差し替え | 同じ枠組み Id で別の `GoalFramework` 実体が来たら組を作り直す。保存ファイルは同じパスなので文脈は引き継がれる |
@@ -117,7 +118,7 @@ flowchart TB
 - どの種別でも、実現可能性の申告への判断指示（`feasibilityDirective`）があれば差し込み、共有ナレッジの節を添える
 - 版上げ時は、同じ短期ゴールでも次ゴール扱い
 
-### 実行の流れ（読み込み→実行→保存）
+### 実行の流れ（RunTurnAsync: 読み込み→実行→保存→結果組み立て）
 
 ```mermaid
 flowchart TB

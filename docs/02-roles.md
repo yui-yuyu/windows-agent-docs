@@ -178,13 +178,18 @@ LLM呼び出しの境界は役割別インターフェースに分け、利用�
 なく**組み立て側が所有**する。生成・保持は
 `IFrameworkRunnerRegistry` が担い、枠組みごとにセッション管理
 （`PlannerSession`／`WorkerSession`）と Runner の組を作って、Runner へ
-セッション管理を注入する。ワーカーは実行手順の管理
-（`WorkerRunner`: 準備→実行→保存→結果解釈の順序）とターン実行
-（`WorkerTurnExecutor`: 準備済みの材料 `PreparedSession` を受け取り、
-プロンプト組み立てと実行だけを行い、履歴の保存場所や復元方法は
-知らない）に分ける。ロードは実行本体より前に出すが、エンジン
-までは引き上げない。Dummy側も同じ形（`DummyWorkerRunner`／
-`DummyWorkerTurnExecutor`）。アーカイブ時の破棄はレジストリ経由でセッション側へ
+セッション管理を注入する。ワーカーは、セッション側が実行区間を持つコールバック方式で回す。
+`WorkerSession.RunTurnAsync` が「ロード→試行開始→実行→保存→結果
+組み立て」の順序を一箇所で保証し、全体を直列化区間の内側に置く。
+`WorkerRunner` は「そのセッションで何を実行するか」（ナレッジ節の
+取得とターン実行）と応答解釈だけを渡し、ロード・保存・順序制御は
+書かない。ターン実行（`WorkerTurnExecutor`）は準備済みの材料
+`PreparedSession` を受け取り、プロンプト組み立てと実行だけを行い、
+履歴の保存場所や復元方法は知らない。ロードは実行本体より前に
+出すが、エンジンまでは引き上げない。Dummy側も同じ形
+（`DummyWorkerSession.RunTurnAsync`／`DummyWorkerRunner`／
+`DummyWorkerTurnExecutor`）。プランナー／窓口はまだ従来の
+手続き型で、展開は形を確認してから別途判断する。アーカイブ時の破棄はレジストリ経由でセッション側へ
 直接届き、エンジンへ MAF の型（エージェント／セッション）や保存
 形式は漏らさない。枠組みのアーカイブ時はレジストリから組を外し、
 ワーカーのセッション保存ファイルを破棄する。このプロセスで一度も
@@ -211,7 +216,7 @@ LLM呼び出しの境界は役割別インターフェースに分け、利用�
 | `KnowledgeDistributionState` | 配布済み指紋。セッション管理が所有し、保存成功後に確定 |
 | `SessionGate`／`ConversationSessions` | 実行区間の直列化と配布状態の確定・破棄（窓口は会話単位） |
 | `Maf/WorkerAgentFactory` | ワーカーの材料収集とエージェント生成 |
-| `Maf/WorkerRunner`／`Maf/WorkerTurnExecutor` | ワーカーの実行手順管理／準備済み材料でのターン実行 |
+| `Maf/WorkerRunner`／`Maf/WorkerTurnExecutor` | ワーカーの実行内容と応答解釈／準備済み材料でのターン実行。実行区間の順序は `WorkerSession.RunTurnAsync` が保証 |
 | `Maf/MafAgentRunner` | 組み立てと委譲 |
 
 セッション管理は `Maf/Sessions/`
