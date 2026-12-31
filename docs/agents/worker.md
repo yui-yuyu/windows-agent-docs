@@ -2,7 +2,7 @@
 
 
 !!! note "このページの読み方"
-    プロンプト全文はコード（`src/Agent.Core/Engine/Runners/Maf/WorkerAgentFactory.cs`）から転記した。ワーカーの文面（指示文合成と、kind で切り替わるターンプロンプト）は工場側が持ち、`WorkerRunner` は材料を渡して受け取るだけである。`{{...}}` は実行時に差し込まれる動的部分のプレースホルダで、何が入るかは各節で説明する。指示文やツール構成を変更したら、このページも合わせて更新すること（コードが正本）。
+    プロンプト全文はコード（`src/Agent.Core/Engine/Runners/Prompts/WorkerPrompts.cs`）から転記した。ワーカーの文面（指示文合成と、kind で切り替わるターンプロンプト）は他の役割と同じく `Prompts/` 配下のクラスが持ち、`WorkerAgentFactory` と `WorkerRunner` は材料を渡して受け取るだけである。`{{...}}` は実行時に差し込まれる動的部分のプレースホルダで、何が入るかは各節で説明する。指示文やツール構成を変更したら、このページも合わせて更新すること（コードが正本）。
 
     全役割共通: モデルは Azure OpenAI（Responses API）、履歴は `store=false`（クライアント側管理、推論の暗号化コンテンツ同梱）。推論 effort は既定 `xhigh` で、全体 `AGENT_REASONING_EFFORT` と役割別環境変数で変更できる。文脈圧縮は要約戦略で、推定トークン数がトリガー（既定200,000、`AGENT_PLANNER_COMPACT_TRIGGER_TOKENS`）を超えたら目標（既定100,000、`AGENT_PLANNER_COMPACT_TARGET_TOKENS`）以下まで要約し、直近10グループを保持する（圧縮のある役割のみ）。
 
@@ -21,7 +21,7 @@
 
 ## 指示文（システムプロンプト）
 
-土台は工場内の `ExecuteInstructions` で、`ComposeInstructions` がツール構成に応じて追記を付け、スキル指定時はスキル本文、実際に渡されたCLIツールについてはツールスキル本文を追記する。kind（新規／同一ゴール継続／次ゴール）で切り替わるのは後述のターンプロンプトだけで、指示文は kind をまたいで再利用される。
+土台は `WorkerPrompts.ExecuteInstructions` で、`WorkerPrompts.ComposeInstructions` がツール構成に応じて追記を付け、スキル指定時はスキル本文、実際に渡されたCLIツールについてはツールスキル本文を追記する。kind（新規／同一ゴール継続／次ゴール）で切り替わるのは後述のターンプロンプトだけで、指示文は kind をまたいで再利用される。
 
 ??? note "ExecuteInstructions 全文（土台）"
 
@@ -92,7 +92,7 @@
 
 ## ユーザープロンプト（ターン別）
 
-いずれも工場の `BuildTurnPrompt(kind, ...)` が kind で切り替えて組み立て、末尾に共有ナレッジ節が付く。目的節には目的・定時実行の回・派生元の情報・作業フォルダ案内が入る。
+いずれも `WorkerPrompts` の `BuildFullTurnPrompt`／`BuildContinuationTurnPrompt`／`BuildNextGoalTurnPrompt` を `WorkerRunner` が kind で切り替えて呼び、末尾に共有ナレッジ節が付く。目的節には目的・定時実行の回・派生元の情報・作業フォルダ案内が入る。
 
 ### 初回フルプロンプト（新規文脈）
 
