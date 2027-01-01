@@ -45,7 +45,7 @@
 
 ## ワーカーセッション詳細
 
-1つの枠組みにおけるワーカーの作業文脈を、短期ゴールをまたいで引き継ぐ継続セッション。実装は `WorkerSession`（`src/Agent.Runners.Maf/Engine/Runners/Worker/Maf/WorkerSession.cs`）。
+1つの枠組みにおけるワーカーの作業文脈を、短期ゴールをまたいで引き継ぐ継続セッション。実装は `WorkerSession`（`src/Agent.Runners.Maf/Worker/WorkerSession.cs`）。
 
 ### なぜ短期ゴールをまたぐのか（Issue #29）
 

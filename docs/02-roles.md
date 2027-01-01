@@ -223,46 +223,50 @@ Dummy プランナー／窓口も同じ形（`DummyPlannerSession.RunTurnAsync`�
 
 ツール定義・登録・カタログ・追加 ID の検証は [`src/Agent.Core/Tools/`](05-tools-and-skills.md) に置く（AI向け関数への変換 `ToolSetFactory`／`ToolFunctionFactory` は Maf プロジェクト側）。
 
-プロジェクトは実装方式で分け、名前空間は役割で分ける（Issue #55）:
+プロジェクトは実装方式で分け（Issue #55）、名前空間はプロジェクト名を
+ルートとしてその下を責務で分ける（Issue #59）:
 
-| プロジェクト | 内容 | 参照先 |
-|---|---|---|
-| `Agent.Core` | 契約・共通処理・モデル・エンジン・Tools 本体 | なし（パッケージ依存なし） |
-| `Agent.Runners.Maf` | Maf 実装・Prompts・MAF 依存の Transport | Core、MAF 関連パッケージ |
-| `Agent.Runners.Dummy` | Dummy 実装 | Core |
-| `Agent.App` | WPF、実装の選択と組み立て | Core、Maf、Dummy |
+| プロジェクト | 内容 | 名前空間 | 参照先 |
+|---|---|---|---|
+| `Agent.Core` | 契約・共通処理・モデル・エンジン・Tools 本体 | `Agent.Core.*` | なし（パッケージ依存なし） |
+| `Agent.Runners.Maf` | Maf 実装・Prompts・MAF 依存の Transport | `Agent.Runners.Maf.*` | Core、MAF 関連パッケージ |
+| `Agent.Runners.Dummy` | Dummy 実装 | `Agent.Runners.Dummy.*` | Core |
+| `Agent.App` | WPF、実装の選択と組み立て | `Agent.App` | Core、Maf、Dummy |
 
-名前空間は `Agent.Core.Engine.Runners` を基点に役割優先で切る。
-各役割フォルダ（`Worker/`／`Planner/`／`FrontDesk/`／`Verifier/`／`Curator/`）の
-直下にインターフェースと Prompts と役割固有部品を置き、`Maf/`／`Dummy/`
-サブフォルダに実装を置く。共通部品は `Shared/`、Maf 全体の組み立て・基盤は
-`Runners/Maf/`、Dummy 全体は `Runners/Dummy/`。全体の公開契約・レジストリ・
-通知境界は `Runners/` 直下。Core の internal 共通部品は
+Core の役割インターフェースは `Agent.Core.Engine.Runners.{役割名}`、
+実装は `Agent.Runners.Maf.{役割名}`／`Agent.Runners.Dummy.{役割名}`。
+役割名は重なるが、`Worker` は役割、`Maf`／`Dummy` は実装方式を表す。
+フォルダは各プロジェクト直下1階層で、名前空間に合わせる。
+役割固有 Prompts は役割フォルダ直下、共通 Prompts は Maf の
+`Prompts/`、共通基盤は `Shared/`、Transport・Tools 変換は
+`Transport/`／`Tools/`、組み立て Factory はプロジェクト直下。
+Core の全体契約・レジストリ・通知境界は `Engine/Runners/` 直下、
+共通部品は `Engine/Runners/Shared/`。Core の internal 共通部品は
 `InternalsVisibleTo` で Maf／Dummy へ開く。
 共有基盤は1クラスにまとめず、責任ごとに分けて組み立て側が注入する。
 
 | 部品 | 責任 |
 |---|---|
-| `Maf/MafChatClientFactory` | プロバイダ別クライアント生成（Azure／Meta、store=false） |
-| `Maf/MafAgentFactory` | エージェント生成、推論 effort、圧縮プロバイダ |
-| `Maf/MafOneShotRunner` | 新規セッションでの単発実行 |
-| `Maf/AgentCallExecutor` | 観測付き実行（計測・usage・圧縮検出の段取り） |
+| `Shared/MafChatClientFactory` | プロバイダ別クライアント生成（Azure／Meta、store=false） |
+| `Shared/MafAgentFactory` | エージェント生成、推論 effort、圧縮プロバイダ |
+| `Shared/MafOneShotRunner` | 新規セッションでの単発実行 |
+| `Shared/AgentCallExecutor` | 観測付き実行（計測・usage・圧縮検出の段取り） |
 | `KnowledgeDistributor` | 共有ナレッジの配布内容の決定、配布通知 |
 | `KnowledgeDistributionState` | 配布済み指紋。セッション管理が所有し、保存成功後に確定 |
 | `SessionGate`／`ConversationSessions` | 実行区間の直列化と配布状態の確定・破棄（窓口は会話単位） |
 | `WorkerToolSelection` | スキルを探索し、`AdditionalToolResolver` の結果から追加 ID・注意書き・実現可能性申告を決定 |
-| `Worker/Maf/WorkerAgentFactory` | `ToolSetFactory` にツール構成を委ね、指示文と合わせてワーカーを生成 |
-| `Worker/Maf/WorkerTurnPipelineFactory` ほか | ワーカーのパイプライン構成（Timing → Session → Knowledge → Handler）。`WorkerRunner` は薄い入口、`WorkerSessionMiddleware` が実行境界、`WorkerTurnHandler` がプロンプト組み立て・実行・応答解釈 |
-| `Planner/Maf/PlannerRunner`／`FrontDesk/Maf/FrontDeskRunner` | プランナー／窓口の実行内容と応答解釈。実行区間の順序は `PlannerSession.RunTurnAsync`／`FrontDeskSessions.RunTurnAsync` が保証 |
-| `Maf/MafRunnerFactory`／`Dummy/DummyRunnerFactory` | 組み立て専用 Factory。`RunnerSet`（レジストリ・検証者・整理役・窓口生成関数）を返す |
+| `Worker/WorkerAgentFactory` | `ToolSetFactory` にツール構成を委ね、指示文と合わせてワーカーを生成 |
+| `Worker/WorkerTurnPipelineFactory` ほか | ワーカーのパイプライン構成（Timing → Session → Knowledge → Handler）。`WorkerRunner` は薄い入口、`WorkerSessionMiddleware` が実行境界、`WorkerTurnHandler` がプロンプト組み立て・実行・応答解釈 |
+| `Planner/PlannerRunner`／`FrontDesk/FrontDeskRunner` | プランナー／窓口の実行内容と応答解釈。実行区間の順序は `PlannerSession.RunTurnAsync`／`FrontDeskSessions.RunTurnAsync` が保証 |
+| `MafRunnerFactory`／`DummyRunnerFactory` | 組み立て専用 Factory。`RunnerSet`（レジストリ・検証者・整理役・窓口生成関数）を返す |
 
-セッション管理は各役割の `Maf/` 配下
+セッション管理は Maf の各役割フォルダ配下
 （`WorkerSession`／`PlannerSession`／`FrontDeskSessions`。保存
-ファイルの共通部品 `AgentSessionFileStore` は `Runners/Maf/`）、ダミー実装は
-各役割の `Dummy/` 配下（同じ切り方で、文脈管理も `DummyWorkerSession`／
+ファイルの共通部品 `AgentSessionFileStore` は `Shared/`）、ダミー実装は
+Dummy の各役割フォルダ配下（同じ切り方で、文脈管理も `DummyWorkerSession`／
 `DummyPlannerSession` へ分け、配布は同じ `KnowledgeDistributor` を使い、
-合成計測は `DummyCallMeasurement`、通知先も同じ観測先インターフェース）、指示文は
-各役割フォルダ直下に役割ごとに置く。`Engine/` 配下はほかに `Cycle/`
+合成計測は `Shared/DummyCallMeasurement`、通知先も同じ観測先インターフェース）、指示文は
+各役割フォルダ直下に役割ごとに置く。Core の `Engine/` 配下はほかに `Cycle/`
 （ゴールサイクル）、`FrontDesk/`（会話層）、`Transport/`
 （セッションログ・リクエストポリシー等）へ分け、名前空間も
 フォルダ構成に合わせる。挙動・指示文・セッション保存形式は
