@@ -235,20 +235,38 @@ Dummy プランナー／窓口も対応する形（Dummy 配達は従来どお�
 | プロジェクト | 内容 | 名前空間 | 参照先 |
 |---|---|---|---|
 | `Agent.Core` | 契約・共通処理・モデル・エンジン・Tools 本体 | `Agent.Core.*` | なし（パッケージ依存なし） |
-| `Agent.Runners.Maf` | Maf 実装・Prompts・MAF 依存の Transport | `Agent.Runners.Maf.*` | Core、MAF 関連パッケージ |
+| `Agent.Runners.Maf` | Maf 実装・Prompts・通信処理・ログポリシー | `Agent.Runners.Maf.*` | Core、MAF 関連パッケージ |
 | `Agent.Runners.Dummy` | Dummy 実装 | `Agent.Runners.Dummy.*` | Core |
 | `Agent.App` | WPF、実装の選択と組み立て | `Agent.App` | Core、Maf、Dummy |
 
 Core の役割インターフェースは `Agent.Core.Engine.Runners.{役割名}`、
 実装は `Agent.Runners.Maf.{役割名}`／`Agent.Runners.Dummy.{役割名}`。
 役割名は重なるが、`Worker` は役割、`Maf`／`Dummy` は実装方式を表す。
-フォルダは各プロジェクト直下1階層で、名前空間に合わせる。
+Maf／Dummy の役割フォルダはプロジェクト直下で、名前空間に合わせる。
 役割固有 Prompts は役割フォルダ直下、共通 Prompts は Maf の
-`Prompts/`、共通基盤は `Shared/`、Transport・Tools 変換は
-`Transport/`／`Tools/`、組み立て Factory はプロジェクト直下。
+`Prompts/`、共通基盤は `Shared/`、Tools 変換は
+`Tools/`、組み立て Factory はプロジェクト直下。
 Core の全体契約・レジストリ・通知境界は `Engine/Runners/` 直下、
 共通部品は `Engine/Runners/Shared/`。Core の internal 共通部品は
 `InternalsVisibleTo` で Maf／Dummy へ開く。
+
+**通信・ログ・計測・JSON 整形の配置（Issue #61）**
+
+Transport は Maf の通信処理に限定し、ログ・計測は Diagnostics に分ける。
+Core の `Engine/Transport/` は廃止。
+
+| プロジェクト内のフォルダ | 名前空間 | 主な部品 |
+|---|---|---|
+| Core の `Engine/Runners/Shared/` | `Agent.Core.Engine.Runners.Shared` | 呼び出し種別 `AgentCallKind` |
+| Core の `Engine/Diagnostics/` | `Agent.Core.Engine.Diagnostics` | `SessionLog`／`SessionLogEntry`、`TimingScope` と `TimingLog`（別ファイル）、観測用の対応表 `AgentCallObservation`／`AgentCallKindObservation` |
+| Core の `Engine/Serialization/` | `Agent.Core.Engine.Serialization` | `JsonFormatting` |
+| Maf の `Transport/` | `Agent.Runners.Maf.Transport` | `MetaResponseNormalizingHandler`、`RequestSettingsPolicy` |
+| Maf の `Diagnostics/` | `Agent.Runners.Maf.Diagnostics` | `SessionLogPolicy` |
+| Maf の `Shared/` | `Agent.Runners.Maf.Shared` | `AgentResponseText`、`TimingMiddleware` |
+
+拡張メソッド `BeginTimingScope` を廃止して
+`TimingScope.Begin(AgentCallKind)` を使う。計測開始位置は変わらない。
+
 共有基盤は1クラスにまとめず、責任ごとに分けて組み立て側が注入する。
 
 | 部品 | 責任 |
@@ -274,9 +292,8 @@ Dummy の各役割フォルダ配下（同じ切り方で、文脈管理も `Dum
 `DummyPlannerSession` へ分け、配布は同じ `KnowledgeDistributor` を使い、
 合成計測は `Shared/DummyCallMeasurement`、通知先も同じ観測先インターフェース）、指示文は
 各役割フォルダ直下に役割ごとに置く。Core の `Engine/` 配下はほかに `Cycle/`
-（ゴールサイクル）、`FrontDesk/`（会話層）、`Transport/`
-（セッションログ・リクエストポリシー等）へ分け、名前空間も
-フォルダ構成に合わせる。挙動・指示文・セッション保存形式は
+（ゴールサイクル）、`FrontDesk/`（会話層）がある。
+挙動・指示文・セッション保存形式は
 この分離では変えていない。並列実行（Issue #12）は別途だが、
 枠組み単位の直列化は各セッション管理の `SessionGate` が担うため、
 将来の枠組み並行実行を妨げない形になっている。
