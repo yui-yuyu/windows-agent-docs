@@ -36,7 +36,7 @@
 
 ## ワーカーセッション詳細
 
-1つの枠組みにおけるワーカーの作業文脈を、短期ゴールをまたいで引き継ぐ継続セッション。実装は `WorkerSession`（`Engine/Runners/Maf/Sessions/WorkerSession.cs`）。
+1つの枠組みにおけるワーカーの作業文脈を、短期ゴールをまたいで引き継ぐ継続セッション。実装は `WorkerSession`（`src/Agent.Runners.Maf/Engine/Runners/Worker/Maf/WorkerSession.cs`）。
 
 ### なぜ短期ゴールをまたぐのか（Issue #29）
 
@@ -93,7 +93,7 @@ flowchart TB
 |---|---|
 | 設定／観測先 | 生成時に注入。保存ファイルパスと診断通知に使う |
 | 枠組み（`GoalFramework`） | 生成時に固定。ゴール版・目的・枠組みメモの書き換えを参照経由で最新として見る |
-| エージェント工場（`WorkerAgentFactory`） | 材料収集（`WorkerToolSelection` で追加分を解決し、`ToolSetFactory` でツールを組み立て、本文を読み込む）とエージェント生成。文面は `Prompts/WorkerPrompts` へ材料を渡して受け取る |
+| エージェント工場（`WorkerAgentFactory`） | 材料収集（`WorkerToolSelection` で追加分を解決し、`ToolSetFactory` でツールを組み立て、本文を読み込む）とエージェント生成。文面は `Worker/WorkerPrompts` へ材料を渡して受け取る |
 | 保存ファイルパス／ロック | 生成時に確定／実行区間と破棄の直列化 |
 | エージェント／セッション | 保持しない。実行ごとに組み立て、履歴を読み込んで、終われば捨てる |
 | 長期ゴールの版／スキル名 | 保持しない。保存ファイルの記録と現在の版を読み込み時に照合する |

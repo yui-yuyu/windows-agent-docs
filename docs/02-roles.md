@@ -143,7 +143,7 @@ Windows 画面はデバッグ・観測用であり、本番の報告先は窓口
 - reasoning effort は全役割 `xhigh` が既定で、役割別に設定できる（プランナー／ワーカー／検証者（方向確認）／窓口）
 - 文脈圧縮の要約生成の内部呼び出しは役割セッションではないため effort 指定の対象外（モデル既定）
 
-## 実装の置き場所（Issue #53）
+## 実装の置き場所（Issue #53、#55）
 
 LLM呼び出しの境界は役割別インターフェースに分け、利用側へ必要な役割だけを渡す:
 `IPlannerRunner`／`IWorkerRunner`／`IVerifierRunner`／`IFrontDeskRunner`／
@@ -156,7 +156,7 @@ LLM呼び出しの境界は役割別インターフェースに分け、利用�
 プロンプト文字数申告、実行、計測通知、usage確定と通知、圧縮検出通知）は
 観測付き実行ラッパー `AgentCallExecutor.RunObservedAsync` に集約し、
 役割別ランナーはプロンプト組み立てと結果解釈だけを行う（文面は
-全役割とも `Prompts/` 配下のクラスが持ち、ランナーと工場は材料を
+全役割とも役割フォルダ配下の Prompts クラスが持ち、ランナーと工場は材料を
 渡して受け取るだけ）。
 ランナーが観測側へ渡すのは呼び出しの意味上の種別 `AgentCallKind` だけで、
 セッションログの種別名・役割名・計測表示名への対応付けは観測側
@@ -205,9 +205,25 @@ Dummy側も同じ形（`DummyWorkerSession.RunTurnAsync`／
 レジストリと検証者／窓口／整理役として利用側へ渡す。途中経過イベントは
 複合に含めず、組み立て側が生成した観測先から購読する。
 
-ツール定義・登録・カタログ・追加 ID の検証・関数の組み立ては [`src/Agent.Core/Tools/`](05-tools-and-skills.md) に置く。
-ランナーの実装は `src/Agent.Core/Engine/Runners/` 配下に置く。共有基盤は
-1クラスにまとめず、責任ごとに分けて組み立て側が注入する。
+ツール定義・登録・カタログ・追加 ID の検証は [`src/Agent.Core/Tools/`](05-tools-and-skills.md) に置く（AI向け関数への変換 `ToolSetFactory`／`ToolFunctionFactory` は Maf プロジェクト側）。
+
+プロジェクトは実装方式で分け、名前空間は役割で分ける（Issue #55）:
+
+| プロジェクト | 内容 | 参照先 |
+|---|---|---|
+| `Agent.Core` | 契約・共通処理・モデル・エンジン・Tools 本体 | なし（パッケージ依存なし） |
+| `Agent.Runners.Maf` | Maf 実装・Prompts・MAF 依存の Transport | Core、MAF 関連パッケージ |
+| `Agent.Runners.Dummy` | Dummy 実装 | Core |
+| `Agent.App` | WPF、実装の選択と組み立て | Core、Maf、Dummy |
+
+名前空間は `Agent.Core.Engine.Runners` を基点に役割優先で切る。
+各役割フォルダ（`Worker/`／`Planner/`／`FrontDesk/`／`Verifier/`／`Curator/`）の
+直下にインターフェースと Prompts と役割固有部品を置き、`Maf/`／`Dummy/`
+サブフォルダに実装を置く。共通部品は `Shared/`、Maf 全体の組み立て・基盤は
+`Runners/Maf/`、Dummy 全体は `Runners/Dummy/`。全体の公開契約・レジストリ・
+通知境界は `Runners/` 直下。Core の internal 共通部品は
+`InternalsVisibleTo` で Maf／Dummy へ開く。
+共有基盤は1クラスにまとめず、責任ごとに分けて組み立て側が注入する。
 
 | 部品 | 責任 |
 |---|---|
@@ -219,18 +235,18 @@ Dummy側も同じ形（`DummyWorkerSession.RunTurnAsync`／
 | `KnowledgeDistributionState` | 配布済み指紋。セッション管理が所有し、保存成功後に確定 |
 | `SessionGate`／`ConversationSessions` | 実行区間の直列化と配布状態の確定・破棄（窓口は会話単位） |
 | `WorkerToolSelection` | スキルを探索し、`AdditionalToolResolver` の結果から追加 ID・注意書き・実現可能性申告を決定 |
-| `Maf/WorkerAgentFactory` | `ToolSetFactory` にツール構成を委ね、指示文と合わせてワーカーを生成 |
-| `Maf/WorkerRunner`／`Maf/WorkerTurnExecutor` | ワーカーの実行内容と応答解釈／準備済み材料でのターン実行。実行区間の順序は `WorkerSession.RunTurnAsync` が保証 |
-| `Maf/PlannerRunner`／`Maf/FrontDeskRunner` | プランナー／窓口の実行内容と応答解釈。実行区間の順序は `PlannerSession.RunTurnAsync`／`FrontDeskSessions.RunTurnAsync` が保証 |
+| `Worker/Maf/WorkerAgentFactory` | `ToolSetFactory` にツール構成を委ね、指示文と合わせてワーカーを生成 |
+| `Worker/Maf/WorkerRunner`／`Worker/Maf/WorkerTurnExecutor` | ワーカーの実行内容と応答解釈／準備済み材料でのターン実行。実行区間の順序は `WorkerSession.RunTurnAsync` が保証 |
+| `Planner/Maf/PlannerRunner`／`FrontDesk/Maf/FrontDeskRunner` | プランナー／窓口の実行内容と応答解釈。実行区間の順序は `PlannerSession.RunTurnAsync`／`FrontDeskSessions.RunTurnAsync` が保証 |
 | `Maf/MafAgentRunner` | 組み立てと委譲 |
 
-セッション管理は `Maf/Sessions/`
-（`WorkerSession`／`PlannerSession`／`FrontDeskSessions` と、保存
-ファイルの共通部品 `AgentSessionFileStore`）、ダミー実装は
-`Dummy/`（同じ切り方で、文脈管理も `DummyWorkerSession`／
+セッション管理は各役割の `Maf/` 配下
+（`WorkerSession`／`PlannerSession`／`FrontDeskSessions`。保存
+ファイルの共通部品 `AgentSessionFileStore` は `Runners/Maf/`）、ダミー実装は
+各役割の `Dummy/` 配下（同じ切り方で、文脈管理も `DummyWorkerSession`／
 `DummyPlannerSession` へ分け、配布は同じ `KnowledgeDistributor` を使い、
 合成計測は `DummyCallMeasurement`、通知先も同じ観測先インターフェース）、指示文は
-`Prompts/` に役割ごとに置く。`Engine/` 配下はほかに `Cycle/`
+各役割フォルダ直下に役割ごとに置く。`Engine/` 配下はほかに `Cycle/`
 （ゴールサイクル）、`FrontDesk/`（会話層）、`Transport/`
 （セッションログ・リクエストポリシー等）へ分け、名前空間も
 フォルダ構成に合わせる。挙動・指示文・セッション保存形式は
