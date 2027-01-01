@@ -178,7 +178,7 @@ LLM呼び出しの境界は役割別インターフェースに分け、利用�
 なく**組み立て側が所有**する。生成・保持は
 `IFrameworkRunnerRegistry` が担い、枠組みごとにセッション管理
 （`PlannerSession`／`WorkerSession`）と Runner の組を作って、Runner へ
-セッション管理を注入する。ワーカーは Middleware 方式のパイプラインで回す（Issue #57、試行）。
+セッション管理を注入する。ワーカー・プランナー・窓口は Middleware 方式のパイプラインで回す（Issue #57、#60）。検証者・整理役は単発実行のため対象外。
 `WorkerTurnPipelineFactory` が実行順を定義し、共通の連結機構
 （`Shared/TurnPipeline`）でつなぐ:
 
@@ -195,13 +195,19 @@ Factory の一箇所で読める。`WorkerRunner` はターン Context を作っ
 プロンプト組み立て・実行・応答解釈（`WorkerResponseParser`）を行う。
 Dummy ワーカーも同じ形（計測の実体が無いため Timing は無く、
 Session → Knowledge → Handler）。
-プランナー／窓口は従来どおりセッション側が実行区間を持つ
-コールバック方式で、各セッション管理の `RunTurnAsync` が
-「ロード→実行→結果組み立て→保存」の順序を一箇所で保証する。
-窓口の報告配達は使い捨てセッションで保存しない経路として同じ入口で扱う。
-Dummy プランナー／窓口も同じ形（`DummyPlannerSession.RunTurnAsync`／
-会話単位の `ConversationSessions.RunTurnAsync`）。
-プランナー／窓口のパイプライン化は、ワーカーの形を見てから判断する。アーカイブ時の破棄はレジストリ経由でセッション側へ
+プランナーは実行方式ごとに2構成（Issue #60）:
+構造化応答用（生成・評価・提案・判断）は
+Session → Knowledge → Handler に単発再試行
+（`PlannerOneShotFallback`）を重ね、報告用（サイクル結果報告・
+上司指示）は Session → Handler。操作は
+`RoadmapCreation` 等の操作単位クラスに分かれ、`PlannerRunner` は
+薄い入口。窓口は通常会話と報告配達で別パイプライン（Issue #60）:
+通常会話は Timing → 応答整形 → 会話セッション → 目次配布 →
+Handler、報告配達は Timing → 配達制御 → Handler（使い捨て
+セッション、ツール・配布・保存なし）。直列化のロックは同一の
+`ConversationSessions`（会話キー単位）を共有する。
+Dummy プランナー／窓口も対応する形（Dummy 配達は従来どおり
+直列化なし）。計測 Middleware は役割共通で `Shared/` に置く。アーカイブ時の破棄はレジストリ経由でセッション側へ
 直接届き、エンジンへ MAF の型（エージェント／セッション）や保存
 形式は漏らさない。枠組みのアーカイブ時はレジストリから組を外し、
 ワーカーのセッション保存ファイルを破棄する。このプロセスで一度も
@@ -257,7 +263,8 @@ Core の全体契約・レジストリ・通知境界は `Engine/Runners/` 直�
 | `WorkerToolSelection` | スキルを探索し、`AdditionalToolResolver` の結果から追加 ID・注意書き・実現可能性申告を決定 |
 | `Worker/WorkerAgentFactory` | `ToolSetFactory` にツール構成を委ね、指示文と合わせてワーカーを生成 |
 | `Worker/WorkerTurnPipelineFactory` ほか | ワーカーのパイプライン構成（Timing → Session → Knowledge → Handler）。`WorkerRunner` は薄い入口、`WorkerSessionMiddleware` が実行境界、`WorkerTurnHandler` がプロンプト組み立て・実行・応答解釈 |
-| `Planner/PlannerRunner`／`FrontDesk/FrontDeskRunner` | プランナー／窓口の実行内容と応答解釈。実行区間の順序は `PlannerSession.RunTurnAsync`／`FrontDeskSessions.RunTurnAsync` が保証 |
+| `Planner/PlannerTurnPipelineFactory` ほか | プランナーのパイプライン構成（構造化応答用・報告用の2構成）。`PlannerRunner` は薄い入口、操作単位クラスがプロンプト組み立て・応答解釈、`PlannerOneShotFallback` が単発再試行を共通化 |
+| `FrontDesk/FrontDeskTurnPipelineFactory` ほか | 窓口のパイプライン構成（通常会話・報告配達の2構成、直列化ロックは共有）。`FrontDeskRunner` は薄い入口 |
 | `MafRunnerFactory`／`DummyRunnerFactory` | 組み立て専用 Factory。`RunnerSet`（レジストリ・検証者・整理役・窓口生成関数）を返す |
 
 セッション管理は Maf の各役割フォルダ配下

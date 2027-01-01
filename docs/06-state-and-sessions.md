@@ -91,7 +91,7 @@ flowchart TB
 | 実行ごとの組み立て | エージェント（指示文＋ツール一式）は実行のたびにその時点の材料（スキル・ツール構成・目的）で組み立て、終われば捨てる。スキル変更・版上げの作り直し判定は要らない |
 | 残るもの | セッション履歴だけ。実行前に保存ファイルから読み込み、実行後に保存する |
 | 直列化 | 実行区間（読み込み→実行→結果組み立て→保存）は枠組み単位の `SessionGate` で直列化され、破棄も同じゲートで待つため実行中を横から消せない。将来の並行実行（Issue #12）を妨げない |
-| 呼び出し方式 | Middleware 方式のパイプライン（Issue #57）。`WorkerTurnPipelineFactory` が Timing → WorkerSession → Knowledge → WorkerTurnHandler の順で連結し、`WorkerSessionMiddleware` が Gate 取得から保存までの実行境界を持つ。Dummy ワーカーも同じ形。プランナー、窓口は従来のコールバック方式（`RunTurnAsync`）で、窓口の報告配達は使い捨てセッションで保存しない |
+| 呼び出し方式 | Middleware 方式のパイプライン（Issue #57）。`WorkerTurnPipelineFactory` が Timing → WorkerSession → Knowledge → WorkerTurnHandler の順で連結し、`WorkerSessionMiddleware` が Gate 取得から保存までの実行境界を持つ。Dummy ワーカーも同じ形。プランナー・窓口も同じ Middleware 方式へ横展開済み（Issue #60。プランナーは構造化応答用・報告用の2構成、窓口は通常会話・報告配達の2構成で直列化ロックを共有し、報告配達は使い捨てセッションで保存しない） |
 | ターンの確定 | 履歴の保存完了で確定する。以後に中止が届いても結果やナレッジ配布状態を取り消さない |
 | 遅延生成 | 組の生成は軽く、履歴の読み込み・ファイル生成は初回実行時まで行わない |
 | 実体の差し替え | 同じ枠組み Id で別の `GoalFramework` 実体が来たら組を作り直す。保存ファイルは同じパスなので文脈は引き継がれる |
