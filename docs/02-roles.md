@@ -238,6 +238,7 @@ Dummy プランナー／窓口も対応する形（Dummy 配達は従来どお�
 | `Agent.Runners.Maf` | Maf 実装・Prompts・通信処理・ログポリシー | `Agent.Runners.Maf.*` | Core、MAF 関連パッケージ |
 | `Agent.Runners.Dummy` | Dummy 実装 | `Agent.Runners.Dummy.*` | Core |
 | `Agent.App` | WPF、実装の選択と組み立て | `Agent.App` | Core、Maf、Dummy |
+| `Agent.Tests`（`tests/`） | 回帰テスト（xUnit v3） | `Agent.Tests` | Core、Dummy |
 
 Core の役割インターフェースは `Agent.Core.Engine.Runners.{役割名}`、
 実装は `Agent.Runners.Maf.{役割名}`／`Agent.Runners.Dummy.{役割名}`。
@@ -248,7 +249,7 @@ Maf／Dummy の役割フォルダはプロジェクト直下で、名前空間�
 `Tools/`、組み立て Factory はプロジェクト直下。
 Core の全体契約・レジストリ・通知境界は `Engine/Runners/` 直下、
 共通部品は `Engine/Runners/Shared/`。Core の internal 共通部品は
-`InternalsVisibleTo` で Maf／Dummy へ開く。
+`InternalsVisibleTo` で Maf／Dummy／テストへ開く。
 
 **通信・ログ・計測・JSON 整形の配置（Issue #61）**
 
@@ -297,3 +298,21 @@ Dummy の各役割フォルダ配下（同じ切り方で、文脈管理も `Dum
 この分離では変えていない。並列実行（Issue #12）は別途だが、
 枠組み単位の直列化は各セッション管理の `SessionGate` が担うため、
 将来の枠組み並行実行を妨げない形になっている。
+
+## 回帰テストと CI（Issue #62）
+
+構造変更の前に現在の振る舞いを固定する。テストは
+`tests/Agent.Tests`（xUnit v3、Microsoft.Testing.Platform）で、
+Core と Dummy だけを参照し、実 API・WPF・API キーに依存しない。
+一時フォルダはテストごとに分離する。
+
+| 系統 | 固定する仕様 |
+|---|---|
+| `GoalCycleEngine` | 通常サイクルのフェーズ遷移と報告確定順、確認待ちと次サイクル禁止、上司中止と外部キャンセルの違い |
+| ランナーパイプライン | Middleware の開始・終了順、役割ごとの配布と計測の順序、例外・キャンセル時に未確定ターンを保存しないこと |
+| `FrontDeskService` | ゴール追加→サイクル→状況確認→アーカイブ破棄、報告配達と通常会話セッションの分離、再起動時の受信箱・送信箱の復元 |
+
+CI（`.github/workflows/build.yml`）は main への push と
+pull_request で build → test → publish の順に実行し、テスト失敗時は
+publish と成果物アップロードを行わない。実プロバイダと Windows
+実機の確認は別途スモークテストとして残す。
