@@ -239,6 +239,7 @@ Dummy プランナー／窓口も対応する形（Dummy 配達は従来どお�
 | `Agent.Runners.Dummy` | Dummy 実装 | `Agent.Runners.Dummy.*` | Core |
 | `Agent.App` | WPF、実装の選択と組み立て | `Agent.App` | Core、Maf、Dummy |
 | `Agent.Tests`（`tests/`） | 回帰テスト（xUnit v3） | `Agent.Tests` | Core、Dummy |
+| `Agent.App.Tests`（`tests/`） | WPF スモークテスト（Windows 専用、Issue #66） | `Agent.App.Tests` | App（Windows のみ） |
 
 Core の役割インターフェースは `Agent.Core.Engine.Runners.{役割名}`、
 実装は `Agent.Runners.Maf.{役割名}`／`Agent.Runners.Dummy.{役割名}`。
@@ -311,6 +312,11 @@ Core と Dummy だけを参照し、実 API・WPF・API キーに依存しない
 | `GoalCycleEngine` | 通常サイクルのフェーズ遷移と報告確定順、確認待ちと次サイクル禁止、上司中止と外部キャンセルの違い |
 | ランナーパイプライン | Middleware の開始・終了順、役割ごとの配布と計測の順序、例外・キャンセル時に未確定ターンを保存しないこと |
 | `FrontDeskService` | ゴール追加→サイクル→状況確認→アーカイブ破棄、報告配達と通常会話セッションの分離、再起動時の受信箱・送信箱の復元 |
+| `SettingsWindow`（`tests/Agent.App.Tests`、Windows 専用） | STA で生成・表示し、初期カテゴリ、カテゴリ切替、閉じて再生成、表示更新エラーの発生と回復、診断ログ保存の成功／失敗 |
+
+WPF テストは Windows でのみ実行する。非 Windows では対象プロジェクトを
+テスト対象から外し、Linux のビルド／テストを壊さない。CI は
+windows-latest のため、ソリューション全体の test に含まれる。
 
 CI（`.github/workflows/build.yml`）は main への push と
 pull_request で build → test → publish の順に実行し、テスト失敗時は
