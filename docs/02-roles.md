@@ -143,7 +143,7 @@ Windows 画面はデバッグ・観測用であり、本番の報告先は窓口
 - reasoning effort は全役割 `xhigh` が既定で、役割別に設定できる（プランナー／ワーカー／検証者（方向確認）／窓口）
 - 文脈圧縮の要約生成の内部呼び出しは役割セッションではないため effort 指定の対象外（モデル既定）
 
-## 実装の置き場所（Issue #53、#55）
+## 実装の置き場所（Issue #53、#55、#57）
 
 LLM呼び出しの境界は役割別インターフェースに分け、利用側へ必要な役割だけを渡す:
 `IPlannerRunner`／`IWorkerRunner`／`IVerifierRunner`／`IFrontDeskRunner`／
@@ -178,20 +178,30 @@ LLM呼び出しの境界は役割別インターフェースに分け、利用�
 なく**組み立て側が所有**する。生成・保持は
 `IFrameworkRunnerRegistry` が担い、枠組みごとにセッション管理
 （`PlannerSession`／`WorkerSession`）と Runner の組を作って、Runner へ
-セッション管理を注入する。ワーカー／プランナー／窓口とも、セッション側が
-実行区間を持つコールバック方式で回す。各セッション管理の
-`RunTurnAsync` が「ロード→実行→結果組み立て→保存」
-（ワーカーは試行開始を含む）の順序を一箇所で保証し、全体を
-直列化区間の内側に置く。各 Runner は「そのセッションで何を
-実行するか」と応答解釈だけを渡し、ロード・保存・順序制御は
-書かない。ワーカーのターン実行（`WorkerTurnExecutor`）は準備済みの
-材料 `PreparedSession` を受け取り、プロンプト組み立てと実行だけを
-行い、履歴の保存場所や復元方法は知らない。ロードは実行本体より
-前に出すが、エンジンまでは引き上げない。窓口の報告配達は
-使い捨てセッションで保存しない経路として同じ入口で扱う。
-Dummy側も同じ形（`DummyWorkerSession.RunTurnAsync`／
-`DummyPlannerSession.RunTurnAsync`／会話単位の
-`ConversationSessions.RunTurnAsync`）。アーカイブ時の破棄はレジストリ経由でセッション側へ
+セッション管理を注入する。ワーカーは Middleware 方式のパイプラインで回す（Issue #57、試行）。
+`WorkerTurnPipelineFactory` が実行順を定義し、共通の連結機構
+（`Shared/TurnPipeline`）でつなぐ:
+
+```text
+Timing → WorkerSession → Knowledge → WorkerTurnHandler
+```
+
+各 Middleware が前処理・後処理を持ち、短期ゴール1回分の処理構成は
+Factory の一箇所で読める。`WorkerRunner` はターン Context を作って
+パイプラインを呼ぶ薄い入口。`WorkerSessionMiddleware` が Gate 取得、
+ツール選択・実行可否判定、ロード、試行開始、保存を一つの境界に
+まとめ、配布状態の確定・破棄は `SessionGate` が担う。`WorkerSession`
+はロード・保存・破棄・Gate 所有に集中し、`WorkerTurnHandler` は
+プロンプト組み立て・実行・応答解釈（`WorkerResponseParser`）を行う。
+Dummy ワーカーも同じ形（計測の実体が無いため Timing は無く、
+Session → Knowledge → Handler）。
+プランナー／窓口は従来どおりセッション側が実行区間を持つ
+コールバック方式で、各セッション管理の `RunTurnAsync` が
+「ロード→実行→結果組み立て→保存」の順序を一箇所で保証する。
+窓口の報告配達は使い捨てセッションで保存しない経路として同じ入口で扱う。
+Dummy プランナー／窓口も同じ形（`DummyPlannerSession.RunTurnAsync`／
+会話単位の `ConversationSessions.RunTurnAsync`）。
+プランナー／窓口のパイプライン化は、ワーカーの形を見てから判断する。アーカイブ時の破棄はレジストリ経由でセッション側へ
 直接届き、エンジンへ MAF の型（エージェント／セッション）や保存
 形式は漏らさない。枠組みのアーカイブ時はレジストリから組を外し、
 ワーカーのセッション保存ファイルを破棄する。このプロセスで一度も
@@ -236,7 +246,7 @@ Dummy側も同じ形（`DummyWorkerSession.RunTurnAsync`／
 | `SessionGate`／`ConversationSessions` | 実行区間の直列化と配布状態の確定・破棄（窓口は会話単位） |
 | `WorkerToolSelection` | スキルを探索し、`AdditionalToolResolver` の結果から追加 ID・注意書き・実現可能性申告を決定 |
 | `Worker/Maf/WorkerAgentFactory` | `ToolSetFactory` にツール構成を委ね、指示文と合わせてワーカーを生成 |
-| `Worker/Maf/WorkerRunner`／`Worker/Maf/WorkerTurnExecutor` | ワーカーの実行内容と応答解釈／準備済み材料でのターン実行。実行区間の順序は `WorkerSession.RunTurnAsync` が保証 |
+| `Worker/Maf/WorkerTurnPipelineFactory` ほか | ワーカーのパイプライン構成（Timing → Session → Knowledge → Handler）。`WorkerRunner` は薄い入口、`WorkerSessionMiddleware` が実行境界、`WorkerTurnHandler` がプロンプト組み立て・実行・応答解釈 |
 | `Planner/Maf/PlannerRunner`／`FrontDesk/Maf/FrontDeskRunner` | プランナー／窓口の実行内容と応答解釈。実行区間の順序は `PlannerSession.RunTurnAsync`／`FrontDeskSessions.RunTurnAsync` が保証 |
 | `Maf/MafAgentRunner` | 組み立てと委譲 |
 
