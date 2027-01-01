@@ -208,12 +208,18 @@ Dummy プランナー／窓口も同じ形（`DummyPlannerSession.RunTurnAsync`�
 実行していない枠組みでは、
 ランナーもセッション管理も生成せずに保存ファイルの削除だけを行う。
 プランナーの保存ファイルは従来どおり残し、メモリ上の組だけ捨てる。
-窓口の会話ごとのセッション集まり（`FrontDeskSessions`）も同じく
-組み立て側が所有して窓口ランナーへ注入する。検証者・整理役は単発の
-ため枠組みに依らない。
-複合の `IAgentRunner` は実装の組み立て側（画面）だけが受け取り、
-レジストリと検証者／窓口／整理役として利用側へ渡す。途中経過イベントは
-複合に含めず、組み立て側が生成した観測先から購読する。
+窓口の会話ごとのセッション集まり（`FrontDeskSessions`）は窓口ランナーと
+一緒に生成され、作用先（`IFrontDeskActions`）はコンストラクタで受け取る。
+検証者・整理役は単発のため枠組みに依らない。
+
+組み立ては「生成は Factory、保持は RunnerSet、実行は役割別 Runner」
+（Issue #58）。複合インターフェースは持たず、画面が設定で
+`MafRunnerFactory.Create`／`DummyRunnerFactory.Create` のどちらかを選び、
+組み立て済み部品の束 `RunnerSet`（レジストリ・検証者・整理役・
+窓口の生成関数）を受け取る。窓口だけは生成順序の都合
+（エンジン→ブリッジ→窓口）で、作用先を受け取って生成する。
+利用側へは役割別インターフェースだけを渡し、途中経過イベントは
+組み立て側が生成した観測先から購読する。
 
 ツール定義・登録・カタログ・追加 ID の検証は [`src/Agent.Core/Tools/`](05-tools-and-skills.md) に置く（AI向け関数への変換 `ToolSetFactory`／`ToolFunctionFactory` は Maf プロジェクト側）。
 
@@ -248,7 +254,7 @@ Dummy プランナー／窓口も同じ形（`DummyPlannerSession.RunTurnAsync`�
 | `Worker/Maf/WorkerAgentFactory` | `ToolSetFactory` にツール構成を委ね、指示文と合わせてワーカーを生成 |
 | `Worker/Maf/WorkerTurnPipelineFactory` ほか | ワーカーのパイプライン構成（Timing → Session → Knowledge → Handler）。`WorkerRunner` は薄い入口、`WorkerSessionMiddleware` が実行境界、`WorkerTurnHandler` がプロンプト組み立て・実行・応答解釈 |
 | `Planner/Maf/PlannerRunner`／`FrontDesk/Maf/FrontDeskRunner` | プランナー／窓口の実行内容と応答解釈。実行区間の順序は `PlannerSession.RunTurnAsync`／`FrontDeskSessions.RunTurnAsync` が保証 |
-| `Maf/MafAgentRunner` | 組み立てと委譲 |
+| `Maf/MafRunnerFactory`／`Dummy/DummyRunnerFactory` | 組み立て専用 Factory。`RunnerSet`（レジストリ・検証者・整理役・窓口生成関数）を返す |
 
 セッション管理は各役割の `Maf/` 配下
 （`WorkerSession`／`PlannerSession`／`FrontDeskSessions`。保存
